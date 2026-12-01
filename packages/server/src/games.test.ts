@@ -35,7 +35,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('games service', () => {
     expect(view.turnCap).toBe(8);
     expect(view.contest).toBe('tiers');
     expect(view.presetId).toBe('tiers-v2');
-    expect(view.presetName).toBe('Tiers v2');
+    expect(view.presetName).toBe('Quick Mind Readers');
     expect(view.rules.tiersPayout).toBe('income');
     expect(view.rules.plunderIncome).toBe(2); // blitz presets run the hotter economy
     expect(view.rules.neutralGrowthInterval).toBe(0);

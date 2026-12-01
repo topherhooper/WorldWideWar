@@ -25,8 +25,8 @@ describe('Home', () => {
         <Home />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Pact Blitz')).toBeDefined();
-    expect(screen.getByText('Tiers v2')).toBeDefined();
+    expect(screen.getByText('Quick Alliances')).toBeDefined();
+    expect(screen.getByText('Quick Mind Readers')).toBeDefined();
     fireEvent.click(screen.getByTestId('preset-tiers-v2'));
     await waitFor(() =>
       expect(vi.mocked(api.createGame)).toHaveBeenCalledWith({ presetId: 'tiers-v2' }),
@@ -42,7 +42,7 @@ describe('Home', () => {
         <Home />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Survival')).toBeDefined();
+    expect(screen.getByText('Survive Together')).toBeDefined();
     fireEvent.click(screen.getByTestId('preset-survival'));
     await waitFor(() =>
       expect(vi.mocked(api.createGame)).toHaveBeenCalledWith({ presetId: 'survival' }),
@@ -150,12 +150,12 @@ describe('Home', () => {
       '/g/party',
       '/g/old',
     ]);
-    expect(links[0].textContent).toContain('Survival');
+    expect(links[0].textContent).toContain('Survive Together');
     expect(links[0].textContent).toContain('orders due');
-    expect(links[2].textContent).toContain('Party');
+    expect(links[2].textContent).toContain('Mystery party');
     expect(links[2].textContent).toContain('2 coming');
     const folded = screen.getByText('Finished (1)').closest('details');
     expect(folded?.open).toBe(false);
-    expect(folded?.textContent).toContain('Tiers');
+    expect(folded?.textContent).toContain('Mind Readers');
   });
 });

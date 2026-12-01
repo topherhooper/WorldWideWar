@@ -14,6 +14,14 @@ const formatTurnMinutes = (minutes: number): string =>
       ? `${minutes / 60}h`
       : `${minutes}m`;
 
+/** How long a game takes and how often it asks for you: "about 10 days · a turn a day". */
+function pace(preset: GamePreset): string {
+  const { defaultTurnCap: turns, defaultTurnMinutes: minutes } = preset;
+  if (minutes === 1440) return `about ${turns} days · a turn a day`;
+  if (minutes === 60) return `about ${turns} hours · a turn an hour`;
+  return `${turns} turns · ${formatTurnMinutes(minutes)} a turn`;
+}
+
 // The war's variants, each next to the one it is a variant of. A preset this list does not
 // know still shows, after the ones it does.
 const WAR_ORDER = ['pact', 'pact-blitz', 'tiers', 'tiers-v2', 'survival'];
@@ -25,7 +33,7 @@ const warPresets = (): GamePreset[] =>
 
 /** What a game in the list is called: its mode, since games have no names of their own. */
 function gameName(g: GameSummaryView): string {
-  if (g.kind === 'party') return 'Party';
+  if (g.kind === 'party') return 'Mystery party';
   if (g.kind === 'cards') return 'S.A.C.R.E. Bleu!';
   return (g.presetId != null ? presetById(g.presetId)?.name : undefined) ?? 'War';
 }
@@ -166,9 +174,7 @@ export function Home() {
             >
               <strong>{preset.name}</strong>
               <span>{preset.tagline}</span>
-              <span className="muted">
-                {preset.defaultTurnCap} turns · {formatTurnMinutes(preset.defaultTurnMinutes)}/turn
-              </span>
+              <span className="muted">{pace(preset)}</span>
             </button>
           ))}
         </ModeGroup>
@@ -180,8 +186,11 @@ export function Home() {
             disabled={creating}
             onClick={() => void create({ kind: 'party', mode: 'traitor' })}
           >
-            <strong>Dinner Party</strong>
-            <span>Sleeping Beauty — one of the grown-ups here laid the curse.</span>
+            <strong>Dinner Party Mystery</strong>
+            <span>
+              A whodunit for the table. Sleeping Beauty: one grown-up here secretly laid the curse,
+              and everyone else works out who.
+            </span>
             <span className="muted">3&ndash;20 guests · one evening</span>
           </button>
           <button
@@ -190,8 +199,11 @@ export function Home() {
             disabled={creating}
             onClick={() => void create({ kind: 'party', mode: 'together' })}
           >
-            <strong>Bedtime Party</strong>
-            <span>Sleeping Beauty — nobody here laid the curse, so solve it together.</span>
+            <strong>Bedtime Mystery</strong>
+            <span>
+              Sleeping Beauty, solved together in ten minutes. Nobody here laid the curse, so the
+              kids can play.
+            </span>
             <span className="muted">from 2 people · about ten minutes</span>
           </button>
         </ModeGroup>

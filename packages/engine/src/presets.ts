@@ -43,11 +43,17 @@ export interface GamePreset {
   stormRaiders?: number;
 }
 
+// Names and taglines are what a player reads on the home page before they have played
+// anything, so they say what you do, not what the mechanism is called. The ids are the
+// mechanism's names (pact, tiers) and are what the code and the docs use; they are stored on
+// games and never change. Topher's note on the first set, 2026-12-01: "I didn't come up with
+// them", and they should be more helpful.
 export const PRESETS: readonly GamePreset[] = [
   {
     id: 'pact',
-    name: 'Pact',
-    tagline: 'Pledge & betray — the classic game.',
+    name: 'Alliances',
+    tagline:
+      'Take over the map. Each turn you secretly back one rival, and find out later who backed you.',
     contest: 'pact',
     tiersPayout: 'multiplier',
     defaultTurnCap: 10,
@@ -58,8 +64,9 @@ export const PRESETS: readonly GamePreset[] = [
   },
   {
     id: 'tiers',
-    name: 'Tiers',
-    tagline: 'Read your rivals — lists drive combat.',
+    name: 'Mind Readers',
+    tagline:
+      "Take over the map. Guess what is on your rivals' secret lists; good guesses make your armies stronger.",
     contest: 'tiers',
     tiersPayout: 'multiplier',
     defaultTurnCap: 10,
@@ -70,8 +77,9 @@ export const PRESETS: readonly GamePreset[] = [
   },
   {
     id: 'pact-blitz',
-    name: 'Pact Blitz',
-    tagline: 'The classic, fast — early storm, hot economy.',
+    name: 'Quick Alliances',
+    tagline:
+      'Take over the map with secret alliances and betrayals, sped up to finish in an evening.',
     contest: 'pact',
     tiersPayout: 'multiplier',
     defaultTurnCap: 8,
@@ -82,8 +90,9 @@ export const PRESETS: readonly GamePreset[] = [
   },
   {
     id: 'tiers-v2',
-    name: 'Tiers v2',
-    tagline: 'Reads pay armies, not combat luck — fast-paced.',
+    name: 'Quick Mind Readers',
+    tagline:
+      "Guess what is on your rivals' secret lists to earn armies, then fight it out with dice. Done in an evening.",
     contest: 'tiers',
     tiersPayout: 'income',
     defaultTurnCap: 8,
@@ -94,8 +103,9 @@ export const PRESETS: readonly GamePreset[] = [
   },
   {
     id: 'survival',
-    name: 'Survival',
-    tagline: 'Read each other, or the storm takes everyone.',
+    name: 'Survive Together',
+    tagline:
+      'Everyone on one side. Read each other well and hold the map until the storm is spent.',
     contest: 'tiers',
     tiersPayout: 'pooled',
     defaultTurnCap: 8,
