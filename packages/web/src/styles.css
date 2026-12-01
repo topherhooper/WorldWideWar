@@ -1,47 +1,88 @@
+/* The garden look shared with topherhooper.com: a pale sky, paper panels, iris purple for
+   anything you press, and a flower bed along the bottom of the window. It is the same in
+   light and dark mode on purpose. The map keeps its own dark board (see .map-wrap). */
+@import url('https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap');
+
 :root {
-  color-scheme: dark;
-  --bg: #14141c;
-  --panel: #1e1e2a;
-  --panel-2: #262636;
-  --line: #34344a;
-  --text: #e8e6df;
-  --muted: #9a97a8;
-  --accent: #e6c84d;
-  --danger: #e6553a;
-  --ok: #66cc66;
+  color-scheme: light;
+  --bg: #cfe9e6;
+  --panel: #fdfcf9;
+  --panel-2: #f1ecf7;
+  --line: #d6cbe4;
+  --text: #2a1c3d;
+  --muted: #655a76;
+  --accent: #5e367c;
+  --accent-ink: #ffffff;
+  --accent-soft: #eadff5;
+  --danger: #b3321c;
+  --ok: #356b24;
+  --ok-soft: #e2efd9;
   --neutral: #8a8578;
   --collapsed: #2b2b33;
+  --board: #1b2a33;
+  --font-display: 'Familjen Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --font-text: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow: 0 1px 2px rgba(42, 28, 61, 0.12), 0 10px 26px -10px rgba(42, 28, 61, 0.3);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  background: var(--bg);
+}
+
 body {
   margin: 0;
-  background: var(--bg);
   color: var(--text);
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  font-family: var(--font-text);
   line-height: 1.45;
+}
+
+/* The backdrop: sky, with the hills and the flower bed pinned to the bottom of the window.
+   A fixed layer of its own, not background-attachment, which phones ignore. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    url('./assets/garden-ground.svg') center bottom / max(1100px, 100vw) auto no-repeat,
+    linear-gradient(#6fbfd0, #b9e2e0 55%, #fdf2d2);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+a {
+  color: var(--accent);
 }
 
 button {
   font: inherit;
-  color: inherit;
+  font-weight: 700;
+  color: var(--accent);
   background: var(--panel-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 10px;
   padding: 0.4rem 0.9rem;
   cursor: pointer;
 }
 
 button:hover {
   border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button:disabled {
@@ -53,45 +94,71 @@ input,
 select {
   font: inherit;
   color: inherit;
-  background: var(--panel-2);
+  background: #fff;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 0.35rem 0.6rem;
 }
 
+/* Room at the bottom so the last panel stops short of the flowers. */
 .shell {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1rem 1rem clamp(9rem, 26vh, 15rem);
 }
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--line);
+  gap: 0.75rem;
+  flex-wrap: wrap;
   margin-bottom: 1rem;
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1.15rem;
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+  letter-spacing: -0.035em;
+  line-height: 1;
   color: var(--text);
   text-decoration: none;
 }
+/* The site's mark, the family iris, ahead of the name. */
+.brand::before {
+  content: '';
+  width: 1.25em;
+  height: 1.25em;
+  background: url('./assets/iris.svg') center / contain no-repeat;
+}
 
 .topbar-user {
-  color: var(--muted);
+  color: var(--text);
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 0.92rem;
+}
+.topbar-user a {
+  font-weight: 700;
+}
+.topbar-user button {
+  border-radius: 999px;
 }
 
 .panel {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
   padding: 1rem 1.25rem;
   margin-bottom: 1rem;
 }
@@ -119,6 +186,15 @@ select {
   align-items: flex-start;
   text-align: left;
   padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 400;
+}
+.preset-card strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--accent);
 }
 
 .muted {
@@ -159,7 +235,7 @@ select {
   padding: 0.6rem 0.9rem;
   background: var(--panel-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--text);
   text-decoration: none;
 }
@@ -175,7 +251,7 @@ select {
 .badge-due {
   margin-left: auto;
   background: var(--accent);
-  color: #14141c;
+  color: var(--accent-ink);
   font-size: 0.78rem;
   font-weight: 700;
   padding: 0.1rem 0.5rem;
@@ -217,10 +293,11 @@ select {
   }
 }
 
+/* The board stays dark: territory colours, labels and arrows were all chosen against it. */
 .map-wrap {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--board);
+  box-shadow: var(--shadow);
+  border-radius: 14px;
   padding: 0.5rem;
 }
 
@@ -293,7 +370,7 @@ select {
 
 .legend-me {
   border-color: var(--accent);
-  background: #2a2718;
+  background: var(--accent-soft);
   font-weight: 700;
 }
 
@@ -394,8 +471,8 @@ select {
 
 .orders {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  box-shadow: var(--shadow);
+  border-radius: 14px;
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -417,7 +494,8 @@ select {
 
 .mode-on {
   border-color: var(--accent);
-  background: #3a3420;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .hint {
@@ -459,7 +537,8 @@ select {
 
 .pledge-on {
   border-color: var(--ok);
-  background: #1f3220;
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
 .rep {
@@ -485,10 +564,13 @@ select {
 
 .lock-btn {
   background: var(--accent);
-  color: #14141c;
+  color: var(--accent-ink);
   font-weight: 700;
   border: none;
   padding: 0.6rem;
+}
+.lock-btn:hover {
+  background: #4b2a66;
 }
 
 .lock-btn:disabled {
@@ -504,8 +586,8 @@ select {
 
 .report {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  box-shadow: var(--shadow);
+  border-radius: 14px;
   padding: 1rem;
 }
 
@@ -528,7 +610,7 @@ select {
 }
 
 .storm {
-  color: #b980ff;
+  color: #7d4fa3;
 }
 
 .event {
@@ -537,14 +619,16 @@ select {
 
 .result-banner {
   margin-top: 0.75rem;
+  background: var(--panel);
   border: 2px solid var(--accent);
   border-radius: 10px;
   padding: 0.75rem 1rem;
   text-align: center;
 }
 
+/* The sign-in screen and the short "Loading…" states: words straight on the sky. */
 .center-card {
-  min-height: 100vh;
+  min-height: 72vh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -552,6 +636,43 @@ select {
   gap: 0.75rem;
   text-align: center;
   padding: 2rem;
+  font-weight: 700;
+}
+.center-card h1 {
+  margin: 0;
+  font-size: clamp(2.6rem, 9vw, 5.5rem);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+.center-card h1::before {
+  content: '';
+  display: block;
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0 auto 0.1em;
+  background: url('./assets/iris.svg') center / contain no-repeat;
+}
+.center-card p {
+  margin: 0;
+  max-width: 26rem;
+}
+.center-card .muted {
+  font-weight: 400;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+.center-card > button {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.1rem;
+  box-shadow: var(--shadow);
+}
+.center-card > button:hover {
+  background: #4b2a66;
 }
 
 .tiers-editor {
@@ -582,8 +703,8 @@ select {
 }
 
 .danger-btn {
-  border-color: #a33;
-  color: #c55;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 .host-tools {
   display: flex;
@@ -610,8 +731,9 @@ select {
   text-align: center;
   padding: 1.5rem 1rem;
   border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
 }
 .invitation-head h1 {
   margin: 0.25rem 0;
@@ -635,8 +757,9 @@ select {
   padding: 1rem 1.1rem;
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--panel);
+  box-shadow: var(--shadow);
 }
 .invitation-card.is-child {
   border-left-color: var(--ok);
@@ -662,7 +785,7 @@ select {
   padding: 0.7rem 0.85rem;
   border: 1px solid var(--danger);
   border-radius: 6px;
-  background: rgba(230, 85, 58, 0.08);
+  background: #fbe9e4;
 }
 .invitation-cast {
   margin-top: 1.25rem;
@@ -696,6 +819,9 @@ select {
   margin: 0 auto;
   padding: 1.5rem 1rem;
   text-align: center;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
 }
 .kid-view h1 {
   font-size: 2.1rem;
@@ -731,7 +857,10 @@ select {
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
 }
 .party-whose {
   margin: 0.5rem 0;
@@ -817,6 +946,7 @@ button.link {
   display: flex;
   flex-direction: column;
   min-width: 8rem;
+  background: var(--panel);
 }
 
 .sacre-seat.is-active {
@@ -849,7 +979,9 @@ button.link {
   padding: 0.6rem 0.4rem;
   border: 1px solid var(--line, #ccc);
   border-radius: 6px;
-  background: var(--bg, #fff);
+  background: #fff;
+  color: #1c1e21;
+  font-weight: 400;
   position: relative;
 }
 
@@ -875,8 +1007,8 @@ button.link {
   width: 1.2rem;
   height: 1.2rem;
   line-height: 1.2rem;
-  background: currentColor;
-  color: var(--bg, #fff);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .sacre-options {
@@ -900,6 +1032,7 @@ button.link {
   padding: 0.75rem;
   border: 1px dashed var(--line, #ccc);
   border-radius: 6px;
+  background: var(--panel);
 }
 
 .sacre-do p,
@@ -951,7 +1084,7 @@ button.link {
 }
 .seg button.is-on {
   background: var(--accent);
-  color: #14141c;
+  color: var(--accent-ink);
   font-weight: 700;
 }
 .seg button.is-no.is-on {
@@ -968,4 +1101,16 @@ button.link {
 }
 .poll-result p {
   margin: 0.2rem 0;
+}
+
+/* On the garden backdrop: the seat legend gets its own paper, and the line under the map
+   is read against the dark board. */
+.hud {
+  padding: 0.5rem 0.6rem 0.1rem;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.map-wrap .muted {
+  color: #c9d3da;
 }
