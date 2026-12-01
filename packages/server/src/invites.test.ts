@@ -104,12 +104,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
     expect(mailer.sent).toHaveLength(1);
     const sent = mailer.sent[0];
     expect(sent.to).toBe('dana@friends.test');
-    expect(sent.subject).toBe("You're in: Game night");
+    // the date is in the subject, so the mail can be found by the day
+    expect(sent.subject).toMatch(/^You're in: Game night \(\w{3}, \w{3} \d+\)$/);
+    expect(sent.text).toContain("You're in. Game night");
     expect(sent.text).toContain('Where: Our place');
     expect(sent.text).toContain('Host: Alice');
     expect(sent.text).toContain('Bring a snack.');
     expect(sent.text).toContain(`https://quorum.test/i/${id}`);
     expect(sent.text).toMatch(/When: \w+day, \w+ \d+ at \d+:\d\d [AP]M C[SD]T/);
+    // one tap into a calendar, with the place and a two-hour default when no end was given
+    expect(sent.text).toContain('https://calendar.google.com/calendar/render?action=TEMPLATE');
+    expect(sent.text).toContain('location=Our+place');
+    // and the same thing laid out, for clients that show HTML
+    expect(sent.html).toContain('Alice is having people over');
+    expect(sent.html).toContain('Game night');
+    expect(sent.html).toContain('Our place');
+    expect(sent.html).toContain(`https://quorum.test/i/${id}`);
+    expect(sent.html).toContain('Add to Google Calendar');
   });
 
   it('keeps an optional end time, shows it, and says it in the mail', async () => {
@@ -132,6 +143,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
     expect(await bad(new Date(start + 25 * HOUR).toISOString())).toBe(400);
     // and without one the invite has none
     expect((await getInvitePublic(db, await make())).endsAt).toBeNull();
+  });
+
+  it('escapes what the host typed, and offers no calendar link to someone who said no', async () => {
+    const { id } = await createInvite(db, alice, {
+      title: 'Fish & <chips>',
+      startsAt: iso(48 * HOUR),
+      where: 'The "Anchor"',
+    });
+    await rsvpInvite(db, mail(), id, { ...dana, answer: 'no' });
+    const sent = mailer.sent[0];
+    expect(sent.subject).toContain("You're out: Fish & <chips>");
+    expect(sent.html).not.toContain('<chips>');
+    expect(sent.html).toContain('Fish &#38; &#60;chips&#62;');
+    expect(sent.html).toContain('You can&#39;t make it.');
+    expect(sent.html).not.toContain('calendar.google.com');
+    expect(sent.text).not.toContain('calendar.google.com');
   });
 
   it('refuses a bad invite and a bad answer, and mails nobody for them', async () => {

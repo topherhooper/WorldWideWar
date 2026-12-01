@@ -4,6 +4,8 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** An HTML version beside the text one, for mail that is worth laying out. */
+  html?: string;
   /** Extra SMTP headers, e.g. the RFC 8058 one-click unsubscribe pair. */
   headers?: Record<string, string>;
 }
@@ -32,6 +34,7 @@ export function resendMailer(apiKey: string, from: string): Mailer {
           to: mail.to,
           subject: mail.subject,
           text: mail.text,
+          ...(mail.html !== undefined ? { html: mail.html } : {}),
           ...(mail.headers !== undefined ? { headers: mail.headers } : {}),
         });
         if (error) console.error(`[mail] resend error: ${error.message}`);
