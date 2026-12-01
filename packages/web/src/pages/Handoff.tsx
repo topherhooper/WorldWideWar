@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { SignInCard, useAuth, useSignInError } from '../auth.js';
-import { safeReturnUrl, shareSession } from '../session.js';
+import { SignInCard, useAuth, useSignInError } from '@www/site/auth';
+import { safeReturnUrl, shareSession } from '@www/site/session';
 
 /**
  * `/signin?return=<url>`: where another topherhooper.com site sends a visitor whose browser

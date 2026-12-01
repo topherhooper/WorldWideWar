@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { GoogleAuthProvider, reauthenticateWithPopup } from 'firebase/auth';
 
-import { auth } from '../auth.js';
+import { auth } from '@www/site/auth';
 
 const HOURS = [18, 19, 20, 21, 22];
 

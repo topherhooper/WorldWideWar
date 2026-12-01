@@ -8,7 +8,7 @@ vi.mock('firebase/messaging', () => ({
   isSupported: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock('./auth.js', () => ({ firebaseApp: {} }));
-vi.mock('./api.js', () => ({ api: { registerPush: vi.fn(), unregisterPush: vi.fn() } }));
+vi.mock('./api.js', () => ({ pushApi: { registerPush: vi.fn(), unregisterPush: vi.fn() } }));
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';

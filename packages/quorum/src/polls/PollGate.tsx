@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 import type { PollPreview, PollView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
-import { SignInCard, useAuth, useSignInError } from '../auth.js';
+import { SignInCard, useAuth, useSignInError } from '@www/site/auth';
 import { PollPage } from './PollPage.js';
 
 const GONE = "This poll was cancelled or doesn't exist.";

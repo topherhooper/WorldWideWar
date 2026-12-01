@@ -1,30 +1,35 @@
 import { Outlet, type RouteObject } from 'react-router';
 
 import { App } from './App.js';
-import { RequireAuth } from './auth.js';
+import { RequireAuth } from '@www/site/auth';
 import { Game } from './pages/Game.js';
 import { SignInHandoff, SignOutHandoff } from './pages/Handoff.js';
 import { Home } from './pages/Home.js';
+import { QuorumMoved } from './pages/QuorumMoved.js';
 import { Settings } from './pages/Settings.js';
-import { CalendarProbe } from './polls/CalendarProbe.js';
-import { NewPoll } from './polls/NewPoll.js';
-import { PollGate } from './polls/PollGate.js';
-import { Polls } from './polls/Polls.js';
 
 export const routes: RouteObject[] = [
   // Hand-offs for the other topherhooper.com sites (see session.ts). Outside <App /> so a
   // visitor from the front page sees no game header on the way through.
   { path: '/signin', element: <SignInHandoff /> },
   { path: '/signout', element: <SignOutHandoff /> },
+  // Quorum's old addresses, forwarded to its own site. No sign-in wall: the poll link is
+  // the one page a signed-out friend can open, and that is decided over there now.
+  { path: '/p', element: <QuorumMoved /> },
+  { path: '/p/*', element: <QuorumMoved /> },
   {
     element: <App />,
     children: [
-      // The one page a signed-out friend can reach: Q5 shows the poll's title and who
-      // asked behind the sign-in button. It handles auth itself.
-      { path: '/p/:id', element: <PollGate /> },
       {
         element: (
-          <RequireAuth>
+          <RequireAuth
+            heading={
+              <>
+                <h1>play.topherhooper</h1>
+                <p>Games to play with friends.</p>
+              </>
+            }
+          >
             <Outlet />
           </RequireAuth>
         ),
@@ -32,10 +37,6 @@ export const routes: RouteObject[] = [
           { path: '/', element: <Home /> },
           { path: '/g/:id', element: <Game /> },
           { path: '/settings', element: <Settings /> },
-          { path: '/p', element: <Polls /> },
-          // A static segment, so it outranks /p/:id.
-          { path: '/p/new', element: <NewPoll /> },
-          { path: '/p/calendar', element: <CalendarProbe /> },
         ],
       },
     ],

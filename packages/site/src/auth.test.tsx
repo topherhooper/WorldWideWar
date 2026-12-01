@@ -33,7 +33,7 @@ const { AuthProvider, RequireAuth } = await import('./auth.js');
 function renderSignedOut() {
   const result = render(
     <AuthProvider>
-      <RequireAuth>
+      <RequireAuth heading={<h1>play.topherhooper</h1>}>
         <div>app-content</div>
       </RequireAuth>
     </AuthProvider>,
@@ -108,7 +108,7 @@ describe('shared sign-in from another topherhooper.com site', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(
       <AuthProvider>
-        <RequireAuth>
+        <RequireAuth heading={<h1>play.topherhooper</h1>}>
           <div>app-content</div>
         </RequireAuth>
       </AuthProvider>,
@@ -124,7 +124,7 @@ describe('shared sign-in from another topherhooper.com site', () => {
     vi.stubGlobal('fetch', vi.fn());
     render(
       <AuthProvider>
-        <RequireAuth>
+        <RequireAuth heading={<h1>play.topherhooper</h1>}>
           <div>app-content</div>
         </RequireAuth>
       </AuthProvider>,
