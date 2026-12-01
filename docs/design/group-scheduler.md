@@ -47,27 +47,40 @@ dropped by Q8: only an explicit answer counts.
 
 ## Invites
 
-Added 2026-12-01. A poll finds a time and stops; an invite is the thing a host sends. It is a
-page with what, when and where, three answers (yes, maybe, no) and the list of who is coming.
-Topher's words were "improve Quorum to create a party invite", then "it would be great to send
-some sort of confirmation email".
+Added 2026-12-01. A poll finds a time and stops; an invite is the thing a host sends. Topher's
+words, in order: "improve Quorum to create a party invite"; "it would be great to send some
+sort of confirmation email"; and, on seeing the first version, "each invite link should be a
+static site with an associated button/link to rsvp with contact info".
 
-There are two ways in, because he asked for both. When the host already knows the date they
-make the invite directly. When they do not, they run a poll, lock a time, and the locked poll
-offers "Make the invite": the time is the poll's, everyone on the poll is a guest, and whoever
-said yes to that time is already down as coming.
+So an invite is a public page. Anyone with the link reads what, when and where and who is
+coming, and answers yes, maybe or no by leaving a name and an email. Nobody signs in to come
+to a party. Making one needs the host's sign-in, and only the host sees the contact details.
 
-| Decision                                                               | Rejected                                                         | Why                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| An invite is its own document (`invites`), linked back by `fromPollId` | A locked poll changes shape and becomes the invite               | The direct way in has no poll at all, so the invite had to stand alone anyway. A poll also carries one yes/no per candidate time, which is not an RSVP: "maybe" has nowhere to go.                     |
-| Opening the link puts you on the guest list, unanswered                | Only people who answer are listed                                | The host's question is who has seen it and gone quiet. It is the same move as `joinPoll`.                                                                                                              |
-| A yes on the locked time carries over as a yes on the invite           | Everyone starts unanswered                                       | They already said they can make it. Asking again is the chasing this tool exists to remove. A no does not carry over as a no: declining a time is not declining the party.                             |
-| Sign-in before answering, as for polls (Q4, Q5)                        | Answer with just a name                                          | The confirmation mail and "change your answer later" both need to know who you are. The signed-out page still says who invited you to what, and when.                                                  |
-| Each answer mails that guest a confirmation                            | Mail the host on every answer; mail everyone when details change | It is what was asked for. It goes straight through the mailer, not `notify()`, so it has no preference switch and no unsubscribe link: it is a receipt for something the guest just did, not an alert. |
-| The address is free text, shown only after sign-in                     | Show it on the signed-out preview                                | The preview is public to anyone with the link. A home address is not.                                                                                                                                  |
+There are two ways to make one, because he asked for both. When the host already knows the
+date they make the invite directly. When they do not, they run a poll, lock a time, and the
+locked poll offers "Make the invite": the time is the poll's, everyone on the poll is a guest,
+and whoever said yes to that time is already down as coming.
+
+| Decision                                                                   | Rejected                                                         | Why                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Answer with a name and an email, no account                                | Sign in with Google before answering, as polls do (Q4, Q5)       | The first version did that and Topher overruled it the same hour. The people at a party are not all people who will sign in to a scheduling tool, and an invite that asks for an account before it shows the address is not an invite.                                       |
+| The whole invitation is public to anyone with the link                     | Show the place only after sign-in                                | It follows from the row above: with no sign-in there is nobody to show it to later. The link is an unguessable id and is only as public as the chat it is pasted into. A host who minds can leave "where" vague.                                                             |
+| Guest names are public; emails are for the host alone                      | Hide who is coming; or show everything                           | "Who else is going" is half of why people answer. An email address is not the group's to see.                                                                                                                                                                                |
+| A returning guest is recognised by a token in their browser, then by email | A link per guest; or a new line every time someone answers       | A token needs nothing from the guest. Email catches the second device and the person carried over from the poll. The cost: anyone who knows a guest's email can change that guest's answer. Among friends that is acceptable, and the guest is mailed every time it happens. |
+| An invite is its own document (`invites`), linked back by `fromPollId`     | A locked poll changes shape and becomes the invite               | The direct way in has no poll at all. A poll also carries one yes/no per candidate time, which leaves "maybe" nowhere to go.                                                                                                                                                 |
+| A yes on the locked time carries over as a yes on the invite               | Everyone starts unanswered                                       | They already said they can make it. Asking again is the chasing this tool exists to remove. A no does not carry over: declining a time is not declining the party.                                                                                                           |
+| Each answer mails that guest a confirmation                                | Mail the host on every answer; mail everyone when details change | It is what was asked for. It goes straight through the mailer, not `notify()`: it is a receipt for something the guest just did, not an alert, so it has no preference switch.                                                                                               |
 
 What it does not do yet: edit an invite after making it, remind anyone, cap the guest list
 below 40, or hand out a calendar file.
+
+**The answer route is open to the internet and sends mail.** `POST /api/invites/:id/rsvp`
+takes no sign-in and mails whatever address it is given, so someone with an invite link can
+make the site send that invite's confirmation to an address that never asked for it. What
+bounds it today: only a signed-in host can create an invite, an invite holds at most 40
+guests, and the mail says why it arrived. There is no rate limit and no check that the address
+belongs to the person typing it. If invites ever go beyond a circle of friends, that needs
+one.
 
 The confirmation is the one kind of mail the live site sends. Mail had been off since #51
 because the game's turn alerts annoyed Topher, and both went through one mailer. Topher's

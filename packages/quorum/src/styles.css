@@ -156,3 +156,40 @@ button.primary:hover {
   color: var(--ok);
   font-weight: 700;
 }
+.invite-said {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+/* Shown once an answer is picked: who is answering. */
+.invite-contact {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 20rem;
+  margin: 1rem auto 0;
+  text-align: left;
+}
+.invite-contact label {
+  display: grid;
+  gap: 0.2rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.invite-contact input {
+  font-size: 1.05rem;
+  padding: 0.5rem 0.7rem;
+}
+.invite-contact .muted {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+}
+.invite-host-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}

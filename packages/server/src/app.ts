@@ -15,7 +15,7 @@ import type {
   PushTestResponse,
   CreatePollRequest,
   CreateInviteRequest,
-  AnswerInviteRequest,
+  RsvpInviteRequest,
   AnswerPollRequest,
   LockPollRequest,
 } from './api-types.js';
@@ -67,12 +67,12 @@ import {
   pastMembers,
 } from './polls.js';
 import {
-  answerInvite,
   cancelInvite,
   createInvite,
-  getInvitePreview,
+  getInviteForHost,
+  getInvitePublic,
   listInvites,
-  openInvite,
+  rsvpInvite,
 } from './invites.js';
 import { registerSessionRoutes, type Sessions } from './session.js';
 import { unsubscribeErrorPage, unsubscribePage, type UnsubSigner } from './unsub.js';
@@ -196,10 +196,18 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return getPollPreview(db, id);
   });
 
-  // Public for the same reason as the poll preview: title, host and time, never the guests.
-  app.get('/api/invites/:id/preview', async (req) => {
+  // An invite is a public page: anyone with the link reads it and answers with a name and
+  // an email, no account. Registered on `app` at the full path because the authenticated
+  // block below is mounted under /api. Contact details never leave through these two.
+  const inviteMail = { mailer: deps.mailer, quorumUrl: deps.quorumUrl ?? deps.baseUrl };
+  app.get('/api/invites/:id/public', async (req) => {
     const { id } = req.params as { id: string };
-    return getInvitePreview(db, id);
+    const token = req.headers['x-invite-token'];
+    return getInvitePublic(db, id, typeof token === 'string' ? token : undefined);
+  });
+  app.post('/api/invites/:id/rsvp', async (req) => {
+    const { id } = req.params as { id: string };
+    return rsvpInvite(db, inviteMail, id, (req.body ?? {}) as RsvpInviteRequest);
   });
 
   app.get('/unsubscribe', async (req, reply) => {
@@ -334,18 +342,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         return cancelPoll(db, id, req.user);
       });
 
-      const inviteMail = { mailer: deps.mailer, quorumUrl: deps.quorumUrl ?? deps.baseUrl };
       api.post('/invites', async (req) =>
         createInvite(db, req.user, (req.body ?? {}) as CreateInviteRequest),
       );
       api.get('/invites', async (req) => listInvites(db, req.user));
-      api.post('/invites/:id/open', async (req) => {
+      // The host's view, with the guests' contact details.
+      api.get('/invites/:id', async (req) => {
         const { id } = req.params as { id: string };
-        return openInvite(db, id, req.user);
-      });
-      api.put('/invites/:id/answer', async (req) => {
-        const { id } = req.params as { id: string };
-        return answerInvite(db, inviteMail, id, req.user, (req.body ?? {}) as AnswerInviteRequest);
+        return getInviteForHost(db, id, req.user);
       });
       api.delete('/invites/:id', async (req) => {
         const { id } = req.params as { id: string };

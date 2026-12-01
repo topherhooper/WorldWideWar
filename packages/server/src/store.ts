@@ -174,6 +174,8 @@ export interface InviteGuest {
   answer: 'yes' | 'maybe' | 'no' | null;
   answeredAt: Timestamp | null;
   addedAt: Timestamp;
+  /** sha256 of the token the guest's browser holds; null until they answer from one. */
+  tokenHash: string | null;
 }
 
 export interface InviteDoc {
@@ -189,9 +191,10 @@ export interface InviteDoc {
   where: string;
   note: string;
   fromPollId: string | null;
+  /** Keyed by uid for the host and anyone carried over from a poll, by `g-<random>` for a guest who answered from the link. */
   guests: Record<string, InviteGuest>;
-  /** Mirror of Object.keys(guests), so "my invites" is one array-contains query. */
-  guestUids: string[];
+  /** The uids among the guests, so "my invites" is one array-contains query. */
+  memberUids: string[];
 }
 
 // Its own collection, shaped like a poll: guests in a map on the document.

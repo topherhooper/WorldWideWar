@@ -2,7 +2,7 @@ import { Outlet, type RouteObject } from 'react-router';
 
 import { RequireAuth } from '@www/site/auth';
 import { App } from './App.js';
-import { InviteGate } from './invites/InviteGate.js';
+import { InvitePage } from './invites/InvitePage.js';
 import { NewInvite } from './invites/NewInvite.js';
 import { CalendarProbe } from './polls/CalendarProbe.js';
 import { NewPoll } from './polls/NewPoll.js';
@@ -17,8 +17,8 @@ export const routes: RouteObject[] = [
       // asked behind the sign-in button. It handles auth itself. The path is the one poll
       // links have always had, so a link sent while Quorum lived on play still lands here.
       { path: '/p/:id', element: <PollGate /> },
-      // An invite link works the same way: signed out, it says who invited you to what.
-      { path: '/i/:id', element: <InviteGate /> },
+      // An invite is a public page: no sign-in to read it or to answer it.
+      { path: '/i/:id', element: <InvitePage /> },
       {
         element: (
           <RequireAuth

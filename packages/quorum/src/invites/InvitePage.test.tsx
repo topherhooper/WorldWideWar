@@ -2,17 +2,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import type { InviteView, PollView } from '@www/server/api-types';
+import type { InviteHostView, InvitePublicView, PollView } from '@www/server/api-types';
 
-const answerInvite = vi.fn();
 const createInvite = vi.fn();
 const getPoll = vi.fn();
+const hostInvite = vi.fn();
+let signedIn: { uid: string; displayName: string; email: string } | null = null;
 
 vi.mock('../api.js', () => ({
   api: {
-    answerInvite: (...a: unknown[]) => answerInvite(...a),
     createInvite: (...a: unknown[]) => createInvite(...a),
     getPoll: (...a: unknown[]) => getPoll(...a),
+    hostInvite: (...a: unknown[]) => hostInvite(...a),
     cancelInvite: vi.fn(),
   },
   ApiError: class ApiError extends Error {
@@ -24,82 +25,151 @@ vi.mock('../api.js', () => ({
     }
   },
 }));
+vi.mock('@www/site/auth', () => ({ useAuth: () => ({ user: signedIn }) }));
 
 const { InvitePage } = await import('./InvitePage.js');
 const { NewInvite } = await import('./NewInvite.js');
 
 const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
 
-const invite = (over: Partial<InviteView> = {}): InviteView => ({
+const invite = (over: Partial<InvitePublicView> = {}): InvitePublicView => ({
   id: 'i1',
   title: 'Game night',
-  hostUid: 'u-alice',
   hostName: 'Alice',
   status: 'open',
   startsAt: soon,
   endsAt: null,
   where: 'Our place',
   note: 'Bring a snack.',
-  fromPollId: null,
-  me: 'u-bob',
-  guests: [
-    { uid: 'u-alice', name: 'Alice', answer: 'yes' },
-    { uid: 'u-bob', name: 'Bob', answer: null },
-    { uid: 'u-carol', name: 'Carol', answer: 'no' },
-  ],
+  coming: ['Alice'],
+  maybe: ['Jo'],
+  you: null,
   ...over,
 });
 
-const renderPage = (view: InviteView) =>
+const json = (body: unknown, status = 200) => ({
+  ok: status < 400,
+  status,
+  json: () => Promise.resolve(body),
+});
+
+const renderPage = () =>
   render(
-    <MemoryRouter>
-      <InvitePage initial={view} />
+    <MemoryRouter initialEntries={['/i/i1']}>
+      <Routes>
+        <Route path="/i/:id" element={<InvitePage />} />
+      </Routes>
     </MemoryRouter>,
   );
 
 describe('InvitePage', () => {
   beforeEach(() => {
-    answerInvite.mockReset();
-    createInvite.mockReset();
-    getPoll.mockReset();
+    signedIn = null;
+    hostInvite.mockReset();
+    localStorage.clear();
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
-  it('reads like an invitation: who, what, where, and who is coming', () => {
-    renderPage(invite());
-    expect(screen.getByRole('heading', { name: 'Game night' })).toBeTruthy();
+  it('is readable by someone who is not signed in: who, what, when, where, who is coming', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(invite()));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Game night' })).toBeTruthy();
     expect(screen.getByText('Alice is having people over')).toBeTruthy();
     expect(screen.getByText('Our place')).toBeTruthy();
     expect(screen.getByText('Bring a snack.')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: '1 coming' })).toBeTruthy();
-    expect(screen.getByText("Can't: Carol")).toBeTruthy();
-    expect(screen.getByText('No answer yet: Bob')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '1 coming, 1 maybe' })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/api/invites/i1/public', { headers: {} });
+    expect(hostInvite).not.toHaveBeenCalled();
+    expect(screen.queryByText('Your guest list')).toBeNull();
   });
 
-  it('one tap answers, and the page shows the new guest list', async () => {
-    const view = invite();
-    answerInvite.mockResolvedValue({
-      ...view,
-      guests: view.guests.map((g) => (g.uid === 'u-bob' ? { ...g, answer: 'yes' } : g)),
+  it('an answer asks for a name and an email, sends them, and remembers the browser', async () => {
+    const after = invite({
+      coming: ['Alice', 'Dana'],
+      you: { name: 'Dana', email: 'dana@friends.test', answer: 'yes' },
     });
-    renderPage(view);
-    fireEvent.click(screen.getByRole('button', { name: "I'm in" }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: '2 coming' })).toBeTruthy());
-    expect(answerInvite).toHaveBeenCalledWith('i1', { answer: 'yes' });
-    expect(screen.getByRole('button', { name: "I'm in" }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(invite()))
+      .mockResolvedValueOnce(json({ token: 'tok-1', invite: after }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: "I'm in" }));
+    // no contact details yet: it says what it needs and sends nothing
+    fireEvent.click(screen.getByRole('button', { name: 'Send my answer' }));
+    expect(screen.getByText(/your name and an email/i)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Dana' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'dana@friends.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send my answer' }));
+    await waitFor(() => expect(screen.getByText("You're in.")).toBeTruthy());
+    const [url, init] = fetchMock.mock.calls[1] as [string, { method: string; body: string }];
+    expect(url).toBe('/api/invites/i1/rsvp');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({
+      name: 'Dana',
+      email: 'dana@friends.test',
+      answer: 'yes',
+    });
+    expect(screen.getByRole('heading', { name: '2 coming, 1 maybe' })).toBeTruthy();
+    expect(localStorage.getItem('quorum-invite-i1')).toBe('tok-1');
   });
 
-  it('a cancelled invite takes no answers, and only the host can cancel one', () => {
-    renderPage(invite({ status: 'cancelled' }));
-    expect(screen.getByText('This one is cancelled.')).toBeTruthy();
+  it('coming back, the browser is shown its own answer and changes it with its token', async () => {
+    localStorage.setItem('quorum-invite-i1', 'tok-1');
+    const mine = { name: 'Dana', email: 'dana@friends.test', answer: 'yes' as const };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(invite({ coming: ['Alice', 'Dana'], you: mine })))
+      .mockResolvedValueOnce(
+        json({ token: 'tok-2', invite: invite({ you: { ...mine, answer: 'no' } }) }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    expect(await screen.findByText("You're in.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/api/invites/i1/public', {
+      headers: { 'x-invite-token': 'tok-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: "Can't" }));
+    // already knows who they are
+    expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Dana');
+    fireEvent.click(screen.getByRole('button', { name: 'Send my answer' }));
+    await waitFor(() => expect(screen.getByText("You can't make it.")).toBeTruthy());
+    const init = fetchMock.mock.calls[1][1] as { body: string };
+    expect(JSON.parse(init.body)).toMatchObject({ answer: 'no', token: 'tok-1' });
+    expect(localStorage.getItem('quorum-invite-i1')).toBe('tok-2');
+  });
+
+  it('a cancelled invite still reads and takes no answers; a missing one says so', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ status: 'cancelled' }))));
+    renderPage();
+    expect(await screen.findByText('This one is cancelled.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: "I'm in" })).toBeNull();
     cleanup();
-    renderPage(invite());
-    expect(screen.queryByRole('button', { name: 'Cancel it' })).toBeNull();
-    cleanup();
-    renderPage(invite({ me: 'u-alice' }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({}, 404)));
+    renderPage();
+    expect(await screen.findByText("This invite doesn't exist.")).toBeTruthy();
+  });
+
+  it('the signed-in host also sees the contact details people left, and can cancel', async () => {
+    signedIn = { uid: 'u-alice', displayName: 'Alice', email: 'alice@test.dev' };
+    const guests: InviteHostView = {
+      id: 'i1',
+      fromPollId: null,
+      guests: [
+        { name: 'Alice', email: 'alice@test.dev', answer: 'yes' },
+        { name: 'Dana', email: 'dana@friends.test', answer: 'maybe' },
+      ],
+    };
+    hostInvite.mockResolvedValue(guests);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite())));
+    renderPage();
+    expect(await screen.findByText('Your guest list')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'dana@friends.test' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel it' })).toBeTruthy();
   });
 });

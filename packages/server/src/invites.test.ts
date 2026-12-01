@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpError, type AuthedUser } from './games.js';
 import {
-  answerInvite,
   cancelInvite,
   createInvite,
-  getInvitePreview,
+  getInviteForHost,
+  getInvitePublic,
   listInvites,
-  openInvite,
+  rsvpInvite,
 } from './invites.js';
 import { LogMailer } from './mailer.js';
 import { answerPoll, createPoll, joinPoll, lockPoll } from './polls.js';
@@ -48,28 +48,62 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
         timeZone: 'America/Chicago',
       })
     ).id;
+  const dana = { name: 'Dana', email: 'Dana@Friends.test' };
 
-  it('a host makes one and is down as coming; a friend opens the link and answers', async () => {
+  it('anyone with the link reads it, with no account, and sees names but no contact details', async () => {
     const id = await make();
-    const opened = await openInvite(db, id, bob);
-    expect(opened.guests.map((g) => [g.name, g.answer])).toEqual([
+    const page = await getInvitePublic(db, id);
+    expect(page).toMatchObject({
+      title: 'Game night',
+      hostName: 'Alice',
+      where: 'Our place',
+      note: 'Bring a snack.',
+      coming: ['Alice'],
+      maybe: [],
+      you: null,
+    });
+    expect(JSON.stringify(page)).not.toContain('alice@test.dev');
+  });
+
+  it('a guest answers with a name and an email, and can change their mind from the same browser', async () => {
+    const id = await make();
+    const first = await rsvpInvite(db, mail(), id, { ...dana, answer: 'maybe' });
+    expect(first.invite.maybe).toEqual(['Dana']);
+    expect(first.invite.you).toEqual({ name: 'Dana', email: 'dana@friends.test', answer: 'maybe' });
+    // the token shows the page their own answer again
+    expect((await getInvitePublic(db, id, first.token)).you?.answer).toBe('maybe');
+    expect((await getInvitePublic(db, id, 'not-a-token')).you).toBeNull();
+    const second = await rsvpInvite(db, mail(), id, {
+      ...dana,
+      answer: 'yes',
+      token: first.token,
+    });
+    expect(second.invite.coming).toEqual(['Alice', 'Dana']);
+    expect(second.invite.maybe).toEqual([]);
+  });
+
+  it('the same email from another device updates that guest, not a second one', async () => {
+    const id = await make();
+    await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
+    const again = await rsvpInvite(db, mail(), id, {
+      name: 'Dana R',
+      email: 'dana@friends.test',
+      answer: 'no',
+    });
+    expect(again.invite.coming).toEqual(['Alice']);
+    const host = await getInviteForHost(db, id, alice);
+    expect(host.guests.map((g) => [g.name, g.answer])).toEqual([
       ['Alice', 'yes'],
-      ['Bob', null],
+      ['Dana R', 'no'],
     ]);
-    const answered = await answerInvite(db, mail(), id, bob, { answer: 'maybe' });
-    expect(answered.guests.find((g) => g.uid === bob.uid)?.answer).toBe('maybe');
-    // and can change their mind
-    const again = await answerInvite(db, mail(), id, bob, { answer: 'yes' });
-    expect(again.guests.filter((g) => g.answer === 'yes').length).toBe(2);
   });
 
   it('mails the guest a confirmation with the details and a link back', async () => {
     const id = await make();
-    await openInvite(db, id, bob);
-    await answerInvite(db, mail(), id, bob, { answer: 'yes' });
+    await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
     expect(mailer.sent).toHaveLength(1);
     const sent = mailer.sent[0];
-    expect(sent.to).toBe('bob@test.dev');
+    expect(sent.to).toBe('dana@friends.test');
     expect(sent.subject).toBe("You're in: Game night");
     expect(sent.text).toContain('Where: Our place');
     expect(sent.text).toContain('Host: Alice');
@@ -78,39 +112,48 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
     expect(sent.text).toMatch(/When: \w+day, \w+ \d+ at \d+:\d\d [AP]M C[SD]T/);
   });
 
-  it('refuses a bad invite and a bad answer', async () => {
+  it('refuses a bad invite and a bad answer, and mails nobody for them', async () => {
     expect(await statusOf(createInvite(db, alice, { title: '', startsAt: iso(HOUR) }))).toBe(400);
     expect(await statusOf(createInvite(db, alice, { title: 'x', startsAt: iso(-HOUR) }))).toBe(400);
     expect(await statusOf(createInvite(db, alice, { title: 'x' }))).toBe(400);
     const id = await make();
-    // answering without opening the link first
-    expect(await statusOf(answerInvite(db, mail(), id, bob, { answer: 'yes' }))).toBe(403);
-    await openInvite(db, id, bob);
-    expect(await statusOf(answerInvite(db, mail(), id, bob, { answer: 'perhaps' as 'yes' }))).toBe(
-      400,
-    );
+    const bad = (over: object) =>
+      statusOf(rsvpInvite(db, mail(), id, { ...dana, answer: 'yes', ...over } as never));
+    expect(await bad({ answer: 'perhaps' })).toBe(400);
+    expect(await bad({ name: '  ' })).toBe(400);
+    expect(await bad({ email: 'not-an-email' })).toBe(400);
+    expect(
+      await statusOf(rsvpInvite(db, mail(), 'no-such-invite', { ...dana, answer: 'yes' })),
+    ).toBe(404);
     expect(mailer.sent).toHaveLength(0);
   });
 
-  it('shows a signed-out friend the title, host and time, and nothing once cancelled', async () => {
+  it('only the host sees contact details or cancels; a cancelled invite still reads but takes no answers', async () => {
     const id = await make();
-    const preview = await getInvitePreview(db, id);
-    expect(preview).toMatchObject({ title: 'Game night', hostName: 'Alice', status: 'open' });
-    expect(Object.keys(preview).sort()).toEqual(['hostName', 'startsAt', 'status', 'title']);
+    await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
+    expect(await statusOf(getInviteForHost(db, id, bob))).toBe(403);
+    expect((await getInviteForHost(db, id, alice)).guests[1]).toEqual({
+      name: 'Dana',
+      email: 'dana@friends.test',
+      answer: 'yes',
+    });
     expect(await statusOf(cancelInvite(db, id, bob))).toBe(403);
     await cancelInvite(db, id, alice);
-    expect(await statusOf(getInvitePreview(db, id))).toBe(404);
-    expect(await statusOf(openInvite(db, id, carol))).toBe(409);
+    expect((await getInvitePublic(db, id)).status).toBe('cancelled');
+    expect(await statusOf(rsvpInvite(db, mail(), id, { ...dana, answer: 'no' }))).toBe(409);
   });
 
-  it('lists what you host and what you were invited to, soonest first', async () => {
+  it('lists what you host, soonest first, and not what you merely answered', async () => {
     const later = (await createInvite(db, alice, { title: 'Later', startsAt: iso(96 * HOUR) })).id;
     const sooner = await make();
-    await openInvite(db, sooner, bob);
+    await rsvpInvite(db, mail(), sooner, {
+      name: 'Bob',
+      email: bob.email as string,
+      answer: 'yes',
+    });
     expect((await listInvites(db, alice)).map((i) => i.id)).toEqual([sooner, later]);
-    const bobs = await listInvites(db, bob);
-    expect(bobs).toHaveLength(1);
-    expect(bobs[0]).toMatchObject({ isHost: false, myAnswer: null, yesCount: 1 });
+    expect((await listInvites(db, alice))[0]).toMatchObject({ isHost: true, yesCount: 2 });
+    expect(await listInvites(db, bob)).toEqual([]);
   });
 
   describe('from a locked poll', () => {
@@ -123,11 +166,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
         ],
       });
       const bobView = await joinPoll(db, id, bob);
-      const carolView = await joinPoll(db, id, carol);
+      await joinPoll(db, id, carol);
       const [first, second] = bobView.candidates;
       await answerPoll(db, id, bob, { answers: { [first.id]: 'yes', [second.id]: 'no' } });
       await answerPoll(db, id, carol, { answers: { [first.id]: 'no', [second.id]: 'yes' } });
-      expect(carolView.members).toHaveLength(3);
       return { id, first };
     };
 
@@ -137,17 +179,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
       await lockPoll(db, pollId, alice, { candidateId: first.id });
       expect(await statusOf(createInvite(db, bob, { fromPollId: pollId }))).toBe(403);
       const { id } = await createInvite(db, alice, { fromPollId: pollId, where: 'Our place' });
-      const view = await openInvite(db, id, alice);
-      expect(view.title).toBe('Board games');
-      expect(view.startsAt).toBe(first.startsAt);
-      expect(view.fromPollId).toBe(pollId);
-      expect(Object.fromEntries(view.guests.map((g) => [g.name, g.answer]))).toEqual({
+      const page = await getInvitePublic(db, id);
+      expect(page.title).toBe('Board games');
+      expect(page.startsAt).toBe(first.startsAt);
+      expect(page.coming).toEqual(['Alice', 'Bob']);
+      const host = await getInviteForHost(db, id, alice);
+      expect(host.fromPollId).toBe(pollId);
+      expect(Object.fromEntries(host.guests.map((g) => [g.name, g.answer]))).toEqual({
         Alice: 'yes',
         Bob: 'yes',
         Carol: null,
       });
-      // Carol finds it in her list without ever opening the link.
+      // Carol finds it in her list without ever opening the link,
       expect((await listInvites(db, carol)).map((i) => i.id)).toEqual([id]);
+      // and answering with the email she used on the poll fills in her own line.
+      await rsvpInvite(db, mail(), id, { name: 'Carol', email: 'carol@test.dev', answer: 'maybe' });
+      expect((await getInviteForHost(db, id, alice)).guests).toHaveLength(3);
+      expect((await listInvites(db, carol))[0].myAnswer).toBe('maybe');
     });
   });
 });
