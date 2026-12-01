@@ -299,7 +299,7 @@ export function InvitePage() {
       </p>
       {user !== null && user !== undefined && (
         <p>
-          <Link to="/">Everything</Link>
+          <Link to="/">Back to your invites and polls</Link>
         </p>
       )}
     </main>
