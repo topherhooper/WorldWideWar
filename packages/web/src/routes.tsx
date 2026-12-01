@@ -17,6 +17,7 @@ export const routes: RouteObject[] = [
   // the one page a signed-out friend can open, and that is decided over there now.
   { path: '/p', element: <QuorumMoved /> },
   { path: '/p/*', element: <QuorumMoved /> },
+  { path: '/i/*', element: <QuorumMoved /> },
   {
     element: <App />,
     children: [

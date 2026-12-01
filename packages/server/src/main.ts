@@ -32,6 +32,7 @@ const app = buildApp({
     tickServiceAccount: process.env.TICK_SERVICE_ACCOUNT ?? '',
   }),
   baseUrl,
+  quorumUrl: process.env.QUORUM_URL?.trim() || undefined,
   signer: unsubSignerFromEnv(process.env.UNSUBSCRIBE_SECRET?.trim()),
   sessions: realSessions(),
   // `topherhooper.com` in production, so one sign-in covers every subdomain. Unset elsewhere.

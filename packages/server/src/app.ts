@@ -14,6 +14,8 @@ import type {
   UpdatePrefsRequest,
   PushTestResponse,
   CreatePollRequest,
+  CreateInviteRequest,
+  AnswerInviteRequest,
   AnswerPollRequest,
   LockPollRequest,
 } from './api-types.js';
@@ -64,6 +66,14 @@ import {
   lockPoll,
   pastMembers,
 } from './polls.js';
+import {
+  answerInvite,
+  cancelInvite,
+  createInvite,
+  getInvitePreview,
+  listInvites,
+  openInvite,
+} from './invites.js';
 import { registerSessionRoutes, type Sessions } from './session.js';
 import { unsubscribeErrorPage, unsubscribePage, type UnsubSigner } from './unsub.js';
 
@@ -80,6 +90,8 @@ export interface AppDeps {
   baseUrl: string;
   signer: UnsubSigner;
   pusher?: Pusher;
+  /** Where Quorum is served, for links to invites in mail. Defaults to baseUrl. */
+  quorumUrl?: string | undefined;
   /** Shared sign-in across topherhooper.com sites; absent, the /api/session routes 404. */
   sessions?: Sessions;
   /** Parent domain for the shared session cookie; unset keeps it host-only. */
@@ -176,6 +188,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.get('/api/polls/:id/preview', async (req) => {
     const { id } = req.params as { id: string };
     return getPollPreview(db, id);
+  });
+
+  // Public for the same reason as the poll preview: title, host and time, never the guests.
+  app.get('/api/invites/:id/preview', async (req) => {
+    const { id } = req.params as { id: string };
+    return getInvitePreview(db, id);
   });
 
   app.get('/unsubscribe', async (req, reply) => {
@@ -308,6 +326,24 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       api.delete('/polls/:id', async (req) => {
         const { id } = req.params as { id: string };
         return cancelPoll(db, id, req.user);
+      });
+
+      const inviteMail = { mailer: deps.mailer, quorumUrl: deps.quorumUrl ?? deps.baseUrl };
+      api.post('/invites', async (req) =>
+        createInvite(db, req.user, (req.body ?? {}) as CreateInviteRequest),
+      );
+      api.get('/invites', async (req) => listInvites(db, req.user));
+      api.post('/invites/:id/open', async (req) => {
+        const { id } = req.params as { id: string };
+        return openInvite(db, id, req.user);
+      });
+      api.put('/invites/:id/answer', async (req) => {
+        const { id } = req.params as { id: string };
+        return answerInvite(db, inviteMail, id, req.user, (req.body ?? {}) as AnswerInviteRequest);
+      });
+      api.delete('/invites/:id', async (req) => {
+        const { id } = req.params as { id: string };
+        return cancelInvite(db, id, req.user);
       });
 
       // The one read both games share. It dispatches rather than branching

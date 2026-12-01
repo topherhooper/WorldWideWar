@@ -288,3 +288,65 @@ export interface PastMemberView {
   uid: string;
   name: string;
 }
+
+// ── Invites: a get-together with a time, a place and an answer from each guest ──
+
+export type InviteAnswer = 'yes' | 'maybe' | 'no';
+export type InviteStatus = 'open' | 'cancelled';
+
+export interface InviteGuestView {
+  uid: string;
+  name: string;
+  /** null = opened the link, or came over from the poll, and has not answered. */
+  answer: InviteAnswer | null;
+}
+
+export interface InviteView {
+  id: string;
+  title: string;
+  hostUid: string;
+  hostName: string;
+  status: InviteStatus;
+  startsAt: string; // ISO
+  endsAt: string | null; // ISO
+  where: string;
+  note: string;
+  /** The poll this grew out of, if it did. */
+  fromPollId: string | null;
+  guests: InviteGuestView[]; // host first, then in the order they arrived
+  me: string; // caller's uid
+}
+
+export interface InvitePreview {
+  title: string;
+  hostName: string;
+  startsAt: string;
+  status: InviteStatus;
+}
+
+export interface InviteSummaryView {
+  id: string;
+  title: string;
+  status: InviteStatus;
+  startsAt: string;
+  isHost: boolean;
+  myAnswer: InviteAnswer | null;
+  yesCount: number;
+}
+
+export interface CreateInviteRequest {
+  /** Optional with fromPollId, where it defaults to the poll's title. */
+  title?: string;
+  /** Required unless fromPollId is given, which brings the poll's locked time. */
+  startsAt?: string;
+  endsAt?: string | null;
+  /** The host's IANA zone, only used to word the time in the confirmation mail. */
+  timeZone?: string;
+  where?: string;
+  note?: string;
+  /** A poll the caller organized and locked: its time and its people carry over. */
+  fromPollId?: string;
+}
+export interface AnswerInviteRequest {
+  answer: InviteAnswer;
+}

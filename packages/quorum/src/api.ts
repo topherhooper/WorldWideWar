@@ -1,6 +1,10 @@
 import type {
+  AnswerInviteRequest,
   AnswerPollRequest,
+  CreateInviteRequest,
   CreatePollRequest,
+  InviteSummaryView,
+  InviteView,
   LockPollRequest,
   PastMemberView,
   PollSummaryView,
@@ -22,4 +26,11 @@ export const api = {
   lockPoll: (id: string, req: LockPollRequest) =>
     apiFetch<PollView>('POST', `/api/polls/${id}/lock`, req),
   cancelPoll: (id: string) => apiFetch<{ ok: true }>('DELETE', `/api/polls/${id}`),
+  createInvite: (req: CreateInviteRequest) => apiFetch<{ id: string }>('POST', '/api/invites', req),
+  listInvites: () => apiFetch<InviteSummaryView[]>('GET', '/api/invites'),
+  /** Opening an invite is what puts you on its guest list. */
+  openInvite: (id: string) => apiFetch<InviteView>('POST', `/api/invites/${id}/open`),
+  answerInvite: (id: string, req: AnswerInviteRequest) =>
+    apiFetch<InviteView>('PUT', `/api/invites/${id}/answer`, req),
+  cancelInvite: (id: string) => apiFetch<{ ok: true }>('DELETE', `/api/invites/${id}`),
 };
