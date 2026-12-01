@@ -45,6 +45,36 @@ pivotal-person line when a headcount tier is one person away (Q10), and deadline
 as an optional deadline nears. Default-with-an-out, where silence is read as a yes, was
 dropped by Q8: only an explicit answer counts.
 
+## Invites
+
+Added 2026-12-01. A poll finds a time and stops; an invite is the thing a host sends. It is a
+page with what, when and where, three answers (yes, maybe, no) and the list of who is coming.
+Topher's words were "improve Quorum to create a party invite", then "it would be great to send
+some sort of confirmation email".
+
+There are two ways in, because he asked for both. When the host already knows the date they
+make the invite directly. When they do not, they run a poll, lock a time, and the locked poll
+offers "Make the invite": the time is the poll's, everyone on the poll is a guest, and whoever
+said yes to that time is already down as coming.
+
+| Decision                                                               | Rejected                                                         | Why                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| An invite is its own document (`invites`), linked back by `fromPollId` | A locked poll changes shape and becomes the invite               | The direct way in has no poll at all, so the invite had to stand alone anyway. A poll also carries one yes/no per candidate time, which is not an RSVP: "maybe" has nowhere to go.                     |
+| Opening the link puts you on the guest list, unanswered                | Only people who answer are listed                                | The host's question is who has seen it and gone quiet. It is the same move as `joinPoll`.                                                                                                              |
+| A yes on the locked time carries over as a yes on the invite           | Everyone starts unanswered                                       | They already said they can make it. Asking again is the chasing this tool exists to remove. A no does not carry over as a no: declining a time is not declining the party.                             |
+| Sign-in before answering, as for polls (Q4, Q5)                        | Answer with just a name                                          | The confirmation mail and "change your answer later" both need to know who you are. The signed-out page still says who invited you to what, and when.                                                  |
+| Each answer mails that guest a confirmation                            | Mail the host on every answer; mail everyone when details change | It is what was asked for. It goes straight through the mailer, not `notify()`, so it has no preference switch and no unsubscribe link: it is a receipt for something the guest just did, not an alert. |
+| The address is free text, shown only after sign-in                     | Show it on the signed-out preview                                | The preview is public to anyone with the link. A home address is not.                                                                                                                                  |
+
+What it does not do yet: edit an invite after making it, remind anyone, cap the guest list
+below 40, or hand out a calendar file.
+
+**The confirmation mail is written and tested but is not being sent on the live site.** Mail
+has been off there since #51 (no `MAIL_FROM`, so the server uses `LogMailer`) because the
+game's turn alerts annoyed Topher. Turning `MAIL_FROM` back on would bring those alerts back
+with it, since they share the one mailer. Sending only the confirmation needs the game alerts
+switched off some other way first.
+
 ## Assumptions still standing
 
 - The group is small, 2 to 12, and everyone is reachable through the organizer's group chat.

@@ -35,7 +35,7 @@ steps:
       # first deploy); --update-env-vars merges and will not clobber it.
       # SESSION_COOKIE_DOMAIN scopes the shared sign-in cookie to every topherhooper.com
       # site (packages/server/src/session.ts; docs/deployment.md "Shared sign-in").
-      - --update-env-vars=GCP_PROJECT=$PROJECT_ID,BASE_URL=$_BASE_URL,TICK_SERVICE_ACCOUNT=www-tick@$PROJECT_ID.iam.gserviceaccount.com,SESSION_COOKIE_DOMAIN=topherhooper.com
+      - --update-env-vars=GCP_PROJECT=$PROJECT_ID,BASE_URL=$_BASE_URL,TICK_SERVICE_ACCOUNT=www-tick@$PROJECT_ID.iam.gserviceaccount.com,SESSION_COOKIE_DOMAIN=topherhooper.com,QUORUM_URL=$_QUORUM_URL
       # Alerts are off: with no MAIL_FROM the server falls back to LogMailer, and
       # with no PUSH_TRANSPORT to LogPusher (packages/server/src/main.ts), so turn,
       # game-over and reminder notices are logged instead of sent. Because
@@ -80,6 +80,8 @@ substitutions:
   # custom domain's TLS certificate is still provisioning — mail sent in that
   # window would otherwise carry links that fail to connect.
   _BASE_URL: https://play.topherhooper.com
+  # Where links to invites in mail point (packages/server/src/invites.ts).
+  _QUORUM_URL: https://quorum.topherhooper.com
 
 # The default 10 minutes is not enough on the default machine type, and a build that
 # times out costs the same minutes as one that finishes.
