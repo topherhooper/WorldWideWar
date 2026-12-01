@@ -1,6 +1,9 @@
 import type {
   AnswerPollRequest,
+  CreateInviteRequest,
   CreatePollRequest,
+  InviteHostView,
+  InviteSummaryView,
   LockPollRequest,
   PastMemberView,
   PollSummaryView,
@@ -22,4 +25,9 @@ export const api = {
   lockPoll: (id: string, req: LockPollRequest) =>
     apiFetch<PollView>('POST', `/api/polls/${id}/lock`, req),
   cancelPoll: (id: string) => apiFetch<{ ok: true }>('DELETE', `/api/polls/${id}`),
+  createInvite: (req: CreateInviteRequest) => apiFetch<{ id: string }>('POST', '/api/invites', req),
+  listInvites: () => apiFetch<InviteSummaryView[]>('GET', '/api/invites'),
+  /** Host only: the guests with the contact details they left. */
+  hostInvite: (id: string) => apiFetch<InviteHostView>('GET', `/api/invites/${id}`),
+  cancelInvite: (id: string) => apiFetch<{ ok: true }>('DELETE', `/api/invites/${id}`),
 };

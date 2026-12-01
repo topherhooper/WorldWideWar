@@ -168,6 +168,38 @@ export interface PollDoc {
 // transaction per answer.
 export const polls = (db: Firestore): CollectionReference => db.collection('polls');
 
+export interface InviteGuest {
+  name: string;
+  email: string | null;
+  answer: 'yes' | 'maybe' | 'no' | null;
+  answeredAt: Timestamp | null;
+  addedAt: Timestamp;
+  /** sha256 of the token the guest's browser holds; null until they answer from one. */
+  tokenHash: string | null;
+}
+
+export interface InviteDoc {
+  title: string;
+  hostUid: string;
+  hostName: string;
+  createdAt: Timestamp;
+  status: 'open' | 'cancelled';
+  startsAt: Timestamp;
+  endsAt: Timestamp | null;
+  /** The host's zone, so mail can say the time the way the host would. */
+  timeZone: string;
+  where: string;
+  note: string;
+  fromPollId: string | null;
+  /** Keyed by uid for the host and anyone carried over from a poll, by `g-<random>` for a guest who answered from the link. */
+  guests: Record<string, InviteGuest>;
+  /** The uids among the guests, so "my invites" is one array-contains query. */
+  memberUids: string[];
+}
+
+// Its own collection, shaped like a poll: guests in a map on the document.
+export const invites = (db: Firestore): CollectionReference => db.collection('invites');
+
 export const usersCol = (db: Firestore): CollectionReference => db.collection('users');
 
 export const orderDocId = (turn: number, slot: number): string => `${turn}-${slot}`;

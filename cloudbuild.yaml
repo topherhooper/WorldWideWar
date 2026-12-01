@@ -35,16 +35,19 @@ steps:
       # first deploy); --update-env-vars merges and will not clobber it.
       # SESSION_COOKIE_DOMAIN scopes the shared sign-in cookie to every topherhooper.com
       # site (packages/server/src/session.ts; docs/deployment.md "Shared sign-in").
-      - --update-env-vars=GCP_PROJECT=$PROJECT_ID,BASE_URL=$_BASE_URL,TICK_SERVICE_ACCOUNT=www-tick@$PROJECT_ID.iam.gserviceaccount.com,SESSION_COOKIE_DOMAIN=topherhooper.com
-      # Alerts are off: with no MAIL_FROM the server falls back to LogMailer, and
-      # with no PUSH_TRANSPORT to LogPusher (packages/server/src/main.ts), so turn,
-      # game-over and reminder notices are logged instead of sent. Because
-      # --update-env-vars merges, leaving the two out is not enough; the removal has
-      # to be explicit or the previous revision's values carry over. To turn alerts
-      # back on, delete this line and put these back on the line above:
-      #   MAIL_FROM=play.topherhooper <noreply@mail.topherhooper.com>  (a Resend-verified domain)
-      #   PUSH_TRANSPORT=fcm
-      - --remove-env-vars=MAIL_FROM,PUSH_TRANSPORT
+      - --update-env-vars=GCP_PROJECT=$PROJECT_ID,BASE_URL=$_BASE_URL,TICK_SERVICE_ACCOUNT=www-tick@$PROJECT_ID.iam.gserviceaccount.com,SESSION_COOKIE_DOMAIN=topherhooper.com,QUORUM_URL=$_QUORUM_URL,MAIL_FROM=Quorum <noreply@mail.topherhooper.com>
+      # Mail is on, for what a person asked for: today that is the invite confirmation
+      # (packages/server/src/invites.ts). MAIL_FROM must stay on a Resend-verified domain
+      # (mail.topherhooper.com).
+      #
+      # Game alerts stay off. By mail they have their own switch, GAME_ALERTS, which is
+      # off unless it is exactly "on" (packages/server/src/main.ts): turn, game-over and
+      # reminder notices are logged instead of sent. By push they are off because there is
+      # no PUSH_TRANSPORT, so the server uses LogPusher. Because --update-env-vars merges,
+      # leaving a variable out is not enough; the removal has to be explicit or the
+      # previous revision's value carries over. To turn game alerts back on, add
+      # GAME_ALERTS=on and PUSH_TRANSPORT=fcm to the line above and drop them from here.
+      - --remove-env-vars=PUSH_TRANSPORT,GAME_ALERTS
 
   # Without this the revision just deployed can sit at 0% forever. The test host
   # deploys with --no-traffic (cloudbuild.preview.yaml), and the first such deploy
@@ -80,6 +83,8 @@ substitutions:
   # custom domain's TLS certificate is still provisioning — mail sent in that
   # window would otherwise carry links that fail to connect.
   _BASE_URL: https://play.topherhooper.com
+  # Where links to invites in mail point (packages/server/src/invites.ts).
+  _QUORUM_URL: https://quorum.topherhooper.com
 
 # The default 10 minutes is not enough on the default machine type, and a build that
 # times out costs the same minutes as one that finishes.

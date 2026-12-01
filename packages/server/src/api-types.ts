@@ -288,3 +288,70 @@ export interface PastMemberView {
   uid: string;
   name: string;
 }
+
+// ── Invites: a public page for a get-together, answered with a name and an email ──
+
+export type InviteAnswer = 'yes' | 'maybe' | 'no';
+export type InviteStatus = 'open' | 'cancelled';
+
+/** What anyone with the link sees. Names of who is coming, never contact details. */
+export interface InvitePublicView {
+  id: string;
+  title: string;
+  hostName: string;
+  status: InviteStatus;
+  startsAt: string; // ISO
+  endsAt: string | null; // ISO
+  where: string;
+  note: string;
+  coming: string[];
+  maybe: string[];
+  /** This browser's own answer, when it sent the token it was given for it. */
+  you: { name: string; email: string; answer: InviteAnswer } | null;
+}
+
+/** What only the signed-in host sees: everyone, with the contact details they left. */
+export interface InviteHostView {
+  id: string;
+  /** The poll this grew out of, if it did. */
+  fromPollId: string | null;
+  guests: { name: string; email: string | null; answer: InviteAnswer | null }[];
+}
+
+export interface InviteSummaryView {
+  id: string;
+  title: string;
+  status: InviteStatus;
+  startsAt: string;
+  isHost: boolean;
+  myAnswer: InviteAnswer | null;
+  yesCount: number;
+}
+
+export interface CreateInviteRequest {
+  /** Optional with fromPollId, where it defaults to the poll's title. */
+  title?: string;
+  /** Required unless fromPollId is given, which brings the poll's locked time. */
+  startsAt?: string;
+  endsAt?: string | null;
+  /** The host's IANA zone, only used to word the time in the confirmation mail. */
+  timeZone?: string;
+  where?: string;
+  note?: string;
+  /** A poll the caller organized and locked: its time and its people carry over. */
+  fromPollId?: string;
+}
+
+/** No account: a name, an email, an answer. */
+export interface RsvpInviteRequest {
+  name: string;
+  email: string;
+  answer: InviteAnswer;
+  /** The token from this browser's earlier answer, so it changes that one. */
+  token?: string;
+}
+export interface RsvpInviteResponse {
+  /** Keep it; send it back to change the answer or to be shown it again. */
+  token: string;
+  invite: InvitePublicView;
+}

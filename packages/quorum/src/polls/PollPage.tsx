@@ -108,6 +108,13 @@ export function PollPage({ initial }: { initial: PollView }) {
             <> · answer within {formatRemaining(view.deadlineAt, now)}</>
           )}
         </p>
+        {view.status === 'locked' && isOrganizer && (
+          <p>
+            <Link to={`/invite?poll=${view.id}`}>
+              <button className="primary">Make the invite</button>
+            </Link>
+          </p>
+        )}
         <button onClick={() => void share()}>Share</button>
         {shareNote !== null && <span className="muted"> {shareNote}</span>}
       </section>

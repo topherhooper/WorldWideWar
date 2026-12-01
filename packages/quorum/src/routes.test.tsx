@@ -29,6 +29,7 @@ vi.mock('@www/site/push', () => ({
 vi.mock('./api.js', () => ({
   api: {
     listPolls: vi.fn().mockResolvedValue([]),
+    listInvites: vi.fn().mockResolvedValue([]),
     pastMembers: vi.fn().mockResolvedValue([]),
     joinPoll: vi.fn(() => new Promise(() => {})),
   },

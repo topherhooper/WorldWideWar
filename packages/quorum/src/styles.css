@@ -52,3 +52,144 @@
 .poll-result p {
   margin: 0.2rem 0;
 }
+
+/* invites */
+textarea {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  resize: vertical;
+}
+button.primary {
+  border: none;
+  border-radius: 999px;
+  padding: 0.6rem 1.3rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+button.primary:hover {
+  background: #4b2a66;
+}
+
+/* The invitation itself: a card worth sending, not a results table. */
+.invite {
+  max-width: 34rem;
+  margin: 0.5rem auto 1.25rem;
+  padding: 1.75rem 1.5rem 1.5rem;
+  background: var(--panel);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  text-align: center;
+  transform: rotate(-0.6deg);
+}
+.invite-from {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+.invite h1 {
+  margin: 0.3rem 0 1rem;
+  font-size: clamp(2.2rem, 9vw, 3.6rem);
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+.invite-facts {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+.invite-facts dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.invite-facts dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.invite-note {
+  margin: 0 0 1.25rem;
+  white-space: pre-wrap;
+}
+.invite-rsvp {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.invite-rsvp button {
+  min-width: 6.5rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  font-size: 1.05rem;
+}
+.invite-rsvp button.is-on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.invite-rsvp button.is-on.is-yes {
+  background: var(--ok);
+}
+.invite-rsvp button.is-on.is-no {
+  background: var(--danger);
+}
+.invite-guests {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.invite-guests li {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 700;
+}
+.invite-said {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+/* Shown once an answer is picked: who is answering. */
+.invite-contact {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 20rem;
+  margin: 1rem auto 0;
+  text-align: left;
+}
+.invite-contact label {
+  display: grid;
+  gap: 0.2rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.invite-contact input {
+  font-size: 1.05rem;
+  padding: 0.5rem 0.7rem;
+}
+.invite-contact .muted {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+}
+.invite-host-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}

@@ -14,6 +14,8 @@ import type {
   UpdatePrefsRequest,
   PushTestResponse,
   CreatePollRequest,
+  CreateInviteRequest,
+  RsvpInviteRequest,
   AnswerPollRequest,
   LockPollRequest,
 } from './api-types.js';
@@ -64,6 +66,14 @@ import {
   lockPoll,
   pastMembers,
 } from './polls.js';
+import {
+  cancelInvite,
+  createInvite,
+  getInviteForHost,
+  getInvitePublic,
+  listInvites,
+  rsvpInvite,
+} from './invites.js';
 import { registerSessionRoutes, type Sessions } from './session.js';
 import { unsubscribeErrorPage, unsubscribePage, type UnsubSigner } from './unsub.js';
 
@@ -76,10 +86,18 @@ declare module 'fastify' {
 export interface AppDeps {
   db: Firestore;
   mailer: Mailer;
+  /**
+   * Where notify() sends: turn, game-over and reminder notices. Separate from `mailer` so
+   * those can be off while mail a person asked for (an invite confirmation) still goes out.
+   * Absent, alerts use `mailer`.
+   */
+  alertMailer?: Mailer;
   verifiers: Verifiers;
   baseUrl: string;
   signer: UnsubSigner;
   pusher?: Pusher;
+  /** Where Quorum is served, for links to invites in mail. Defaults to baseUrl. */
+  quorumUrl?: string | undefined;
   /** Shared sign-in across topherhooper.com sites; absent, the /api/session routes 404. */
   sessions?: Sessions;
   /** Parent domain for the shared session cookie; unset keeps it host-only. */
@@ -104,7 +122,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const { db, verifiers } = deps;
   const notifyDeps: NotifyDeps = {
     db,
-    mailer: deps.mailer,
+    mailer: deps.alertMailer ?? deps.mailer,
     signer: deps.signer,
     baseUrl: deps.baseUrl,
     ...(deps.pusher !== undefined ? { pusher: deps.pusher } : {}),
@@ -176,6 +194,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.get('/api/polls/:id/preview', async (req) => {
     const { id } = req.params as { id: string };
     return getPollPreview(db, id);
+  });
+
+  // An invite is a public page: anyone with the link reads it and answers with a name and
+  // an email, no account. Registered on `app` at the full path because the authenticated
+  // block below is mounted under /api. Contact details never leave through these two.
+  const inviteMail = { mailer: deps.mailer, quorumUrl: deps.quorumUrl ?? deps.baseUrl };
+  app.get('/api/invites/:id/public', async (req) => {
+    const { id } = req.params as { id: string };
+    const token = req.headers['x-invite-token'];
+    return getInvitePublic(db, id, typeof token === 'string' ? token : undefined);
+  });
+  app.post('/api/invites/:id/rsvp', async (req) => {
+    const { id } = req.params as { id: string };
+    return rsvpInvite(db, inviteMail, id, (req.body ?? {}) as RsvpInviteRequest);
   });
 
   app.get('/unsubscribe', async (req, reply) => {
@@ -308,6 +340,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       api.delete('/polls/:id', async (req) => {
         const { id } = req.params as { id: string };
         return cancelPoll(db, id, req.user);
+      });
+
+      api.post('/invites', async (req) =>
+        createInvite(db, req.user, (req.body ?? {}) as CreateInviteRequest),
+      );
+      api.get('/invites', async (req) => listInvites(db, req.user));
+      // The host's view, with the guests' contact details.
+      api.get('/invites/:id', async (req) => {
+        const { id } = req.params as { id: string };
+        return getInviteForHost(db, id, req.user);
+      });
+      api.delete('/invites/:id', async (req) => {
+        const { id } = req.params as { id: string };
+        return cancelInvite(db, id, req.user);
       });
 
       // The one read both games share. It dispatches rather than branching

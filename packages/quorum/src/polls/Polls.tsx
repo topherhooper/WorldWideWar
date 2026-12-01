@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import type { PollSummaryView } from '@www/server/api-types';
+import type { InviteSummaryView, PollSummaryView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
+import { formatWhen } from '../invites/when.js';
 
 export function Polls() {
   const [rows, setRows] = useState<PollSummaryView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [invites, setInvites] = useState<InviteSummaryView[]>([]);
 
   useEffect(() => {
     api
@@ -15,10 +17,44 @@ export function Polls() {
       .catch((err: unknown) =>
         setError(err instanceof ApiError ? err.message : 'failed to load polls'),
       );
+    // The page is still useful without this list, so its failure stays quiet.
+    api
+      .listInvites()
+      .then(setInvites)
+      .catch(() => undefined);
   }, []);
 
   return (
     <main>
+      <section className="panel">
+        <div className="form-row">
+          <h2>Invites</h2>
+          <Link to="/invite">
+            <button>New invite</button>
+          </Link>
+        </div>
+        {invites.length === 0 ? (
+          <p className="muted">Know when it is? Make an invite and send the link.</p>
+        ) : (
+          <ul className="game-list">
+            {invites.map((i) => (
+              <li key={i.id}>
+                <Link to={`/i/${i.id}`} className="game-card">
+                  <span className="game-card-status">{i.title}</span>
+                  <span className="muted">
+                    {formatWhen(i.startsAt)} · {i.yesCount} coming
+                  </span>
+                  {i.status === 'cancelled' ? (
+                    <span className="muted">Cancelled</span>
+                  ) : (
+                    i.myAnswer === null && <span className="badge-due">Answer</span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section className="panel">
         <div className="form-row">
           <h2>Polls</h2>
