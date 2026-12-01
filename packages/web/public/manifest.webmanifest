@@ -1,6 +1,6 @@
 {
-  "name": "play.topherhooper",
-  "short_name": "play",
+  "name": "Play",
+  "short_name": "Play",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

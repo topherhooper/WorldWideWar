@@ -69,14 +69,19 @@ describe('routes', () => {
 
   it('names the site in the top bar, links to the other sites, and hides the user bar signed out', async () => {
     renderAt('/settings', SIGNED_IN);
-    expect(await screen.findByRole('link', { name: 'play.topherhooper' })).toBeTruthy();
+    // the site's name in the title spot, and again among the links between sites
+    expect((await screen.findAllByRole('link', { name: 'Play' })).length).toBe(2);
     expect(screen.getByRole('link', { name: 'Quorum' }).getAttribute('href')).toBe(
       'https://quorum.topherhooper.com',
     );
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe(
       'https://topherhooper.com',
     );
-    expect(screen.getByRole('link', { name: 'Play' }).getAttribute('aria-current')).toBe('page');
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Play' })
+        .filter((a) => a.getAttribute('aria-current') === 'page'),
+    ).toHaveLength(1);
     expect(screen.getByRole('button', { name: /sign out/i })).toBeTruthy();
     cleanup();
     renderAt('/', null);

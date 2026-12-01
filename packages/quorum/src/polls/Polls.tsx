@@ -24,6 +24,29 @@ export function Polls() {
       .catch(() => undefined);
   }, []);
 
+  // What is still to come, and what is over or was called off. The server sends them soonest
+  // first; the past ones read better latest first.
+  const now = Date.now();
+  const isPast = (i: InviteSummaryView) =>
+    i.status === 'cancelled' || Date.parse(i.startsAt) < now - 6 * 3_600_000;
+  const coming = invites.filter((i) => !isPast(i));
+  const past = invites.filter(isPast).reverse();
+  const inviteRow = (i: InviteSummaryView) => (
+    <li key={i.id}>
+      <Link to={`/i/${i.id}`} className="game-card">
+        <span className="game-card-status">{i.title}</span>
+        <span className="muted">
+          {formatWhen(i.startsAt)} · {i.yesCount} coming
+        </span>
+        {i.status === 'cancelled' ? (
+          <span className="muted">Cancelled</span>
+        ) : (
+          !isPast(i) && i.myAnswer === null && <span className="badge-due">Answer</span>
+        )}
+      </Link>
+    </li>
+  );
+
   return (
     <main>
       <section className="panel">
@@ -33,26 +56,16 @@ export function Polls() {
             <button>New invite</button>
           </Link>
         </div>
-        {invites.length === 0 ? (
+        {invites.length === 0 && (
           <p className="muted">Know when it is? Make an invite and send the link.</p>
-        ) : (
-          <ul className="game-list">
-            {invites.map((i) => (
-              <li key={i.id}>
-                <Link to={`/i/${i.id}`} className="game-card">
-                  <span className="game-card-status">{i.title}</span>
-                  <span className="muted">
-                    {formatWhen(i.startsAt)} · {i.yesCount} coming
-                  </span>
-                  {i.status === 'cancelled' ? (
-                    <span className="muted">Cancelled</span>
-                  ) : (
-                    i.myAnswer === null && <span className="badge-due">Answer</span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
+        )}
+        {invites.length > 0 && coming.length === 0 && <p className="muted">Nothing coming up.</p>}
+        {coming.length > 0 && <ul className="game-list">{coming.map(inviteRow)}</ul>}
+        {past.length > 0 && (
+          <details className="finished-games">
+            <summary>Past ({past.length})</summary>
+            <ul className="game-list">{past.map(inviteRow)}</ul>
+          </details>
         )}
       </section>
       <section className="panel">

@@ -307,7 +307,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         // reads like permission bait. Name the game and the person, and say why it came.
         const first = req.user.name.split(/[\s@]/)[0] || 'there';
         const { deadTokens } = await testPusher.send(tokens, {
-          title: 'play.topherhooper: your test notification',
+          title: 'Play: your test notification',
           body: `Hi ${first}, you tapped Send a test in Settings. Turn results and order reminders will arrive like this.`,
           link: `${deps.baseUrl}/settings`,
         });
