@@ -113,7 +113,7 @@ export async function notify(
       text:
         `${mail.text}\n\n—\n` +
         `Choose which emails you get: ${deps.baseUrl}/settings\n` +
-        `Unsubscribe from all play.topherhooper email: ${url}\n`,
+        `Unsubscribe from all Play email (topherhooper.com): ${url}\n`,
       headers: {
         'List-Unsubscribe': `<${url}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

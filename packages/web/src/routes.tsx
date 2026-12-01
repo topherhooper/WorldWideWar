@@ -26,7 +26,7 @@ export const routes: RouteObject[] = [
           <RequireAuth
             heading={
               <>
-                <h1>play.topherhooper</h1>
+                <h1>Play</h1>
                 <p>Games to play with friends.</p>
               </>
             }

@@ -13,7 +13,7 @@ export const ALERTS = import.meta.env.VITE_ALERTS === 'on';
 export function App() {
   return (
     <div className="shell">
-      <SiteNav current="play" name="play.topherhooper">
+      <SiteNav current="play" name="Play">
         {ALERTS && <Link to="/settings">Settings</Link>}
       </SiteNav>
       <Outlet />
