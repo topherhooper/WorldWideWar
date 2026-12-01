@@ -11,7 +11,7 @@ export function App() {
     <div className="shell">
       <header className="topbar">
         <Link to={quorum ? '/p' : '/'} className="brand">
-          {quorum ? 'Quorum' : 'World Wide War'}
+          {quorum ? 'Quorum' : 'play.topherhooper'}
         </Link>
         {/* This layout now renders for signed-out visitors too, on the poll link. */}
         {user !== null && user !== undefined && (

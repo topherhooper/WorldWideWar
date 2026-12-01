@@ -213,8 +213,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (user === null) {
     return (
       <SignInCard error={error} onSignIn={start}>
-        <h1>World Wide War</h1>
-        <p>Simultaneous secret orders. Blind pacts. Public betrayal.</p>
+        <h1>play.topherhooper</h1>
+        <p>Games to play with friends.</p>
       </SignInCard>
     );
   }
