@@ -49,6 +49,46 @@ importers:
         specifier: ^6.0.4
         version: 6.0.4
 
+  packages/quorum:
+    dependencies:
+      '@www/site':
+        specifier: workspace:*
+        version: link:../site
+      firebase:
+        specifier: ^12.9.0
+        version: 12.17.1
+      react:
+        specifier: ^19.2.4
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.4
+        version: 19.2.8(react@19.2.8)
+      react-router:
+        specifier: ^7.13.0
+        version: 7.18.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+    devDependencies:
+      '@testing-library/react':
+        specifier: ^16.3.2
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@types/react':
+        specifier: ^19.2.13
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.4(@types/react@19.2.18)
+      '@vitejs/plugin-react':
+        specifier: ^5.1.4
+        version: 5.2.0(vite@7.3.6(@types/node@22.20.1)(tsx@4.23.12)(yaml@2.9.0))
+      '@www/server':
+        specifier: workspace:*
+        version: link:../server
+      jsdom:
+        specifier: ^27.4.0
+        version: 27.4.0
+      vite:
+        specifier: ^7.3.4
+        version: 7.3.6(@types/node@22.20.1)(tsx@4.23.12)(yaml@2.9.0)
+
   packages/server:
     dependencies:
       '@www/engine':
@@ -67,11 +107,48 @@ importers:
         specifier: ^4.5.1
         version: 4.8.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
 
+  packages/site:
+    dependencies:
+      firebase:
+        specifier: ^12.9.0
+        version: 12.17.1
+      react:
+        specifier: ^19.2.4
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.4
+        version: 19.2.8(react@19.2.8)
+      react-router:
+        specifier: ^7.13.0
+        version: 7.18.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+    devDependencies:
+      '@testing-library/react':
+        specifier: ^16.3.2
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@types/react':
+        specifier: ^19.2.13
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.4(@types/react@19.2.18)
+      '@www/server':
+        specifier: workspace:*
+        version: link:../server
+      jsdom:
+        specifier: ^27.4.0
+        version: 27.4.0
+      vite:
+        specifier: ^7.3.4
+        version: 7.3.6(@types/node@22.20.1)(tsx@4.23.12)(yaml@2.9.0)
+
   packages/web:
     dependencies:
       '@www/engine':
         specifier: workspace:*
         version: link:../engine
+      '@www/site':
+        specifier: workspace:*
+        version: link:../site
       firebase:
         specifier: ^12.9.0
         version: 12.17.1

@@ -5,7 +5,7 @@ import { PRESETS } from '@www/engine';
 
 import { api, ApiError } from '../api.js';
 import { formatRemaining } from '../format.js';
-import { useNow } from '../useNow.js';
+import { useNow } from '@www/site/time';
 
 const formatTurnMinutes = (minutes: number): string =>
   minutes % 1440 === 0 && minutes >= 1440

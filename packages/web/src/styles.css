@@ -1,107 +1,4 @@
-:root {
-  color-scheme: dark;
-  --bg: #14141c;
-  --panel: #1e1e2a;
-  --panel-2: #262636;
-  --line: #34344a;
-  --text: #e8e6df;
-  --muted: #9a97a8;
-  --accent: #e6c84d;
-  --danger: #e6553a;
-  --ok: #66cc66;
-  --neutral: #8a8578;
-  --collapsed: #2b2b33;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  line-height: 1.45;
-}
-
-button {
-  font: inherit;
-  color: inherit;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0.4rem 0.9rem;
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: var(--accent);
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-input,
-select {
-  font: inherit;
-  color: inherit;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0.35rem 0.6rem;
-}
-
-.shell {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 1rem;
-}
-
-.brand {
-  font-weight: 700;
-  font-size: 1.15rem;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.topbar-user {
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 1rem 1.25rem;
-  margin-bottom: 1rem;
-}
-
-.form-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
+/* What only the games need. The shared look is @www/site/styles.css, loaded first in main.tsx. */
 
 .game-setup {
   margin: 1rem 0;
@@ -119,23 +16,15 @@ select {
   align-items: flex-start;
   text-align: left;
   padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 400;
 }
-
-.muted {
-  color: var(--muted);
-}
-
-.error {
-  color: var(--danger);
-}
-
-.game-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.preset-card strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--accent);
 }
 
 .pref-list {
@@ -150,36 +39,6 @@ select {
 .pref-list p {
   margin: 0.15rem 0 0 1.6rem;
   font-size: 0.9rem;
-}
-
-.game-card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.6rem 0.9rem;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.game-card:hover {
-  border-color: var(--accent);
-}
-
-.game-card-status {
-  font-weight: 600;
-}
-
-.badge-due {
-  margin-left: auto;
-  background: var(--accent);
-  color: #14141c;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 0.1rem 0.5rem;
-  border-radius: 99px;
 }
 
 .seat-list {
@@ -217,10 +76,11 @@ select {
   }
 }
 
+/* The board stays dark: territory colours, labels and arrows were all chosen against it. */
 .map-wrap {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--board);
+  box-shadow: var(--shadow);
+  border-radius: 14px;
   padding: 0.5rem;
 }
 
@@ -293,7 +153,7 @@ select {
 
 .legend-me {
   border-color: var(--accent);
-  background: #2a2718;
+  background: var(--accent-soft);
   font-weight: 700;
 }
 
@@ -394,8 +254,8 @@ select {
 
 .orders {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  box-shadow: var(--shadow);
+  border-radius: 14px;
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -417,7 +277,8 @@ select {
 
 .mode-on {
   border-color: var(--accent);
-  background: #3a3420;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .hint {
@@ -459,7 +320,8 @@ select {
 
 .pledge-on {
   border-color: var(--ok);
-  background: #1f3220;
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
 .rep {
@@ -485,10 +347,13 @@ select {
 
 .lock-btn {
   background: var(--accent);
-  color: #14141c;
+  color: var(--accent-ink);
   font-weight: 700;
   border: none;
   padding: 0.6rem;
+}
+.lock-btn:hover {
+  background: #4b2a66;
 }
 
 .lock-btn:disabled {
@@ -504,8 +369,8 @@ select {
 
 .report {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  box-shadow: var(--shadow);
+  border-radius: 14px;
   padding: 1rem;
 }
 
@@ -528,7 +393,7 @@ select {
 }
 
 .storm {
-  color: #b980ff;
+  color: #7d4fa3;
 }
 
 .event {
@@ -537,21 +402,11 @@ select {
 
 .result-banner {
   margin-top: 0.75rem;
+  background: var(--panel);
   border: 2px solid var(--accent);
   border-radius: 10px;
   padding: 0.75rem 1rem;
   text-align: center;
-}
-
-.center-card {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  text-align: center;
-  padding: 2rem;
 }
 
 .tiers-editor {
@@ -581,21 +436,6 @@ select {
   flex: 1;
 }
 
-.danger-btn {
-  border-color: #a33;
-  color: #c55;
-}
-.host-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.delete-confirm {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 /* ── The dinner party ──────────────────────────────────────────────────────
    The invitation is the one screen in this app that is not a control panel.
    It is read once, in a hallway, by somebody who has just clicked a link in a
@@ -610,8 +450,9 @@ select {
   text-align: center;
   padding: 1.5rem 1rem;
   border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
 }
 .invitation-head h1 {
   margin: 0.25rem 0;
@@ -635,8 +476,9 @@ select {
   padding: 1rem 1.1rem;
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--panel);
+  box-shadow: var(--shadow);
 }
 .invitation-card.is-child {
   border-left-color: var(--ok);
@@ -662,7 +504,7 @@ select {
   padding: 0.7rem 0.85rem;
   border: 1px solid var(--danger);
   border-radius: 6px;
-  background: rgba(230, 85, 58, 0.08);
+  background: #fbe9e4;
 }
 .invitation-cast {
   margin-top: 1.25rem;
@@ -696,6 +538,9 @@ select {
   margin: 0 auto;
   padding: 1.5rem 1rem;
   text-align: center;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
 }
 .kid-view h1 {
   font-size: 2.1rem;
@@ -731,7 +576,10 @@ select {
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
 }
 .party-whose {
   margin: 0.5rem 0;
@@ -817,6 +665,7 @@ button.link {
   display: flex;
   flex-direction: column;
   min-width: 8rem;
+  background: var(--panel);
 }
 
 .sacre-seat.is-active {
@@ -849,7 +698,9 @@ button.link {
   padding: 0.6rem 0.4rem;
   border: 1px solid var(--line, #ccc);
   border-radius: 6px;
-  background: var(--bg, #fff);
+  background: #fff;
+  color: #1c1e21;
+  font-weight: 400;
   position: relative;
 }
 
@@ -875,8 +726,8 @@ button.link {
   width: 1.2rem;
   height: 1.2rem;
   line-height: 1.2rem;
-  background: currentColor;
-  color: var(--bg, #fff);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .sacre-options {
@@ -900,6 +751,7 @@ button.link {
   padding: 0.75rem;
   border: 1px dashed var(--line, #ccc);
   border-radius: 6px;
+  background: var(--panel);
 }
 
 .sacre-do p,
@@ -917,55 +769,14 @@ button.link {
   font-size: 0.9rem;
 }
 
-/* polls */
-.poll-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin: 0.75rem 0;
-  border: 0;
-  padding: 0;
+/* On the garden backdrop: the seat legend gets its own paper, and the line under the map
+   is read against the dark board. */
+.hud {
+  padding: 0.5rem 0.6rem 0.1rem;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
 }
-.poll-time-row {
-  margin-bottom: 0.5rem;
-}
-.poll-check {
-  display: block;
-  margin: 0.2rem 0;
-}
-.poll-row {
-  justify-content: space-between;
-  margin-bottom: 0.5rem;
-}
-.seg {
-  display: inline-flex;
-}
-.seg button {
-  border-radius: 0;
-}
-.seg button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-.seg button:last-child {
-  border-radius: 0 6px 6px 0;
-}
-.seg button.is-on {
-  background: var(--accent);
-  color: #14141c;
-  font-weight: 700;
-}
-.seg button.is-no.is-on {
-  background: var(--danger);
-  color: #fff;
-}
-.poll-result {
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--line);
-}
-.poll-result.is-locked {
-  border-left: 3px solid var(--accent);
-  padding-left: 0.75rem;
-}
-.poll-result p {
-  margin: 0.2rem 0;
+.map-wrap .muted {
+  color: #c9d3da;
 }

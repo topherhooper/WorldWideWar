@@ -3,7 +3,7 @@ import type { NotifyKind, NotifyPrefs } from '@www/server/api-types';
 
 import { api } from '../api.js';
 import { InstallHelp } from '../InstallHelp.js';
-import { disablePush, enablePush, pushStatus, type PushStatus } from '../push.js';
+import { disablePush, enablePush, pushStatus, type PushStatus } from '@www/site/push';
 
 // Named for what the player sees, not for the field: "reminder" alone says nothing.
 const ROWS: [kind: NotifyKind, label: string, hint: string][] = [

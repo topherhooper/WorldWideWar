@@ -1,0 +1,39 @@
+import { Outlet, type RouteObject } from 'react-router';
+
+import { RequireAuth } from '@www/site/auth';
+import { App } from './App.js';
+import { CalendarProbe } from './polls/CalendarProbe.js';
+import { NewPoll } from './polls/NewPoll.js';
+import { PollGate } from './polls/PollGate.js';
+import { Polls } from './polls/Polls.js';
+
+export const routes: RouteObject[] = [
+  {
+    element: <App />,
+    children: [
+      // The one page a signed-out friend can reach: Q5 shows the poll's title and who
+      // asked behind the sign-in button. It handles auth itself. The path is the one poll
+      // links have always had, so a link sent while Quorum lived on play still lands here.
+      { path: '/p/:id', element: <PollGate /> },
+      {
+        element: (
+          <RequireAuth
+            heading={
+              <>
+                <h1>Quorum</h1>
+                <p>Find a time that works.</p>
+              </>
+            }
+          >
+            <Outlet />
+          </RequireAuth>
+        ),
+        children: [
+          { path: '/', element: <Polls /> },
+          { path: '/new', element: <NewPoll /> },
+          { path: '/calendar', element: <CalendarProbe /> },
+        ],
+      },
+    ],
+  },
+];

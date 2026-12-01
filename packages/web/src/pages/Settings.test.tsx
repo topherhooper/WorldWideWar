@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { NotifyPrefs } from '@www/server/api-types';
 
-import type { PushStatus } from '../push.js';
+import type { PushStatus } from '@www/site/push';
 
 const getPrefs = vi.fn<() => Promise<NotifyPrefs>>();
 const updatePrefs = vi.fn<(patch: Partial<NotifyPrefs>) => Promise<NotifyPrefs>>();
@@ -21,7 +21,7 @@ vi.mock('../api.js', () => ({
   ApiError: class ApiError extends Error {},
 }));
 
-vi.mock('../push.js', () => ({
+vi.mock('@www/site/push', () => ({
   pushStatus: () => pushStatus(),
   enablePush: () => enablePush(),
   disablePush: () => disablePush(),

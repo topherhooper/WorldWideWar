@@ -1,6 +1,6 @@
 import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging';
 
-import { api } from './api.js';
+import { pushApi } from './api.js';
 import { firebaseApp } from './auth.js';
 
 export type PushStatus =
@@ -65,7 +65,7 @@ export async function enablePush(): Promise<PushStatus> {
     vapidKey: vapidKey(),
     serviceWorkerRegistration: reg,
   });
-  await api.registerPush(token);
+  await pushApi.registerPush(token);
   storeToken(token);
   return 'on';
 }
@@ -75,7 +75,7 @@ export async function disablePush(): Promise<PushStatus> {
   const token = storedToken();
   if (token !== null) {
     await deleteToken(getMessaging(firebaseApp)).catch(() => undefined);
-    await api.unregisterPush(token).catch(() => undefined);
+    await pushApi.unregisterPush(token).catch(() => undefined);
     storeToken(null);
   }
   return pushStatus();

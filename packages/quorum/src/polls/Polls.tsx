@@ -22,12 +22,12 @@ export function Polls() {
       <section className="panel">
         <div className="form-row">
           <h2>Polls</h2>
-          <Link to="/p/new">
+          <Link to="/new">
             <button>New poll</button>
           </Link>
         </div>
         <p>
-          <Link to="/p/calendar">Calendar probe</Link>
+          <Link to="/calendar">Calendar probe</Link>
         </p>
         {error !== null && <p className="error">{error}</p>}
         {rows === null && error === null && <p className="muted">Loading…</p>}

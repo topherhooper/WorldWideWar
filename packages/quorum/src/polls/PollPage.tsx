@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import type { PollAnswer, PollView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
-import { formatRemaining } from '../format.js';
-import { useNow } from '../useNow.js';
+import { formatRemaining } from '@www/site/time';
+import { useNow } from '@www/site/time';
 import { formatRange } from './times.js';
 
 const REFRESH_MS = 30_000;
@@ -87,7 +87,7 @@ export function PollPage({ initial }: { initial: PollView }) {
     if (!window.confirm('Cancel this poll? The link will say it was cancelled.')) return;
     try {
       await api.cancelPoll(view.id);
-      await navigate('/p');
+      await navigate('/');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not cancel the poll.');
     }
@@ -195,7 +195,7 @@ export function PollPage({ initial }: { initial: PollView }) {
         </p>
       )}
       <p>
-        <Link to="/p">All polls</Link>
+        <Link to="/">All polls</Link>
       </p>
     </main>
   );

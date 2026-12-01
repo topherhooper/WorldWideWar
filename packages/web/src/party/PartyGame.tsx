@@ -4,7 +4,7 @@ import type { PartyGameView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
 import { DeleteGame } from '../game/DeleteGame.js';
-import { useNow } from '../useNow.js';
+import { useNow } from '@www/site/time';
 import { Invitation } from './Invitation.js';
 import { KidView } from './KidView.js';
 import { PartyLobby } from './PartyLobby.js';
