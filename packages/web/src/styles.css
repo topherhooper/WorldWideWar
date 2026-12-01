@@ -76,7 +76,8 @@
   }
 }
 
-/* The board stays dark: territory colours, labels and arrows were all chosen against it. */
+/* The board is pale water. Land is drawn on it in the players' colours; what the storm has
+   taken sinks back to a slightly deeper water (MapView.tsx). */
 .map-wrap {
   background: var(--board);
   box-shadow: var(--shadow);
@@ -778,5 +779,28 @@ button.link {
   box-shadow: var(--shadow);
 }
 .map-wrap .muted {
-  color: #c9d3da;
+  color: #2f5560;
+}
+
+/* The home page: games grouped by kind, and finished games folded away. */
+.mode-group {
+  margin-top: 1.1rem;
+}
+.mode-group h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+.finished-games {
+  margin-top: 0.75rem;
+}
+.finished-games summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--muted);
+}
+.finished-games .game-list {
+  margin-top: 0.5rem;
+}
+.finished-games .game-card {
+  background: transparent;
 }

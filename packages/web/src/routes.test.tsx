@@ -84,6 +84,13 @@ describe('routes', () => {
     expect(screen.queryByRole('button', { name: /sign out/i })).toBeNull();
   });
 
+  it('has no Settings while alerts are off: no link, and the old address lands on the games', async () => {
+    renderAt('/settings', SIGNED_IN);
+    expect(await screen.findByRole('heading', { name: 'Start something' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+    expect(screen.queryByText(/notif/i)).toBeNull();
+  });
+
   it('forwards the old poll addresses to Quorum, signed in or not', async () => {
     const replace = vi.fn();
     vi.stubGlobal('location', { ...window.location, replace });

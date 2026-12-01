@@ -224,7 +224,7 @@ export function ReportView({ view, map, report }: Props) {
         <div className="result-banner">
           <h2>
             {report.result.winners.map((w) => seatName(w)).join(' & ')} win
-            {report.result.winners.length === 1 ? 's' : ''} — {report.result.kind}
+            {report.result.winners.length === 1 ? 's' : ''}
           </h2>
           {report.result.detail !== undefined && <p>{report.result.detail}</p>}
           <p className="muted">

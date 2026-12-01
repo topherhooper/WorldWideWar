@@ -114,4 +114,48 @@ describe('Home', () => {
       cleanup();
     },
   );
+
+  // Rows used to read "Finished", "Finished", "Party — 1 coming": nothing said which game
+  // was which, and old games sat on top of live ones.
+  it('names each game, puts the one waiting on you first, and folds finished games away', async () => {
+    const row = (over: object) => ({
+      id: 'g',
+      kind: 'war',
+      status: 'active',
+      playerCount: 4,
+      seatsFilled: 4,
+      turn: 3,
+      deadlineAt: null,
+      mySlot: 0,
+      myLocked: true,
+      presetId: 'pact',
+      createdAt: '2026-11-01T00:00:00Z',
+      ...over,
+    });
+    vi.mocked(api.listGames).mockResolvedValueOnce([
+      row({ id: 'old', status: 'finished', presetId: 'tiers' }),
+      row({ id: 'locked', createdAt: '2026-11-20T00:00:00Z' }),
+      row({ id: 'due', myLocked: false, presetId: 'survival' }),
+      row({ id: 'party', kind: 'party', status: 'lobby', seatsFilled: 2, presetId: null }),
+    ] as never);
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>,
+    );
+    const links = await screen.findAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/g/due',
+      '/g/locked',
+      '/g/party',
+      '/g/old',
+    ]);
+    expect(links[0].textContent).toContain('Survival');
+    expect(links[0].textContent).toContain('orders due');
+    expect(links[2].textContent).toContain('Party');
+    expect(links[2].textContent).toContain('2 coming');
+    const folded = screen.getByText('Finished (1)').closest('details');
+    expect(folded?.open).toBe(false);
+    expect(folded?.textContent).toContain('Tiers');
+  });
 });

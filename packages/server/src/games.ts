@@ -593,5 +593,7 @@ export async function listGames(db: Firestore, user: AuthedUser): Promise<GameSu
     deadlineAt: doc.deadlineAt?.toDate().toISOString() ?? null,
     mySlot,
     myLocked: lockedByGame.get(id) ?? false,
+    presetId: isWarDoc(doc) ? (doc.presetId ?? null) : null,
+    createdAt: doc.createdAt.toDate().toISOString(),
   }));
 }

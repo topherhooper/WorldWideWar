@@ -15,8 +15,10 @@ interface Props {
 }
 
 const NEUTRAL = '#8a8578';
-/** Ash: ground the storm has already taken. Still drawn, still shaped, dead. */
-const COLLAPSED = '#3b3833';
+/** Water: ground the storm has already taken. Still drawn, still shaped, no longer land. */
+const COLLAPSED = '#8fbfca';
+/** The line between two territories, and under the seams: the site's dark ink. */
+const INK = '#2a1c3d';
 
 type Segment = [number, number, number, number];
 
@@ -170,7 +172,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
           height={hatchStep}
           patternTransform="rotate(45)"
         >
-          <rect width={hatchStep} height={hatchStep} fill="#0b0b12" fillOpacity={0.42} />
+          <rect width={hatchStep} height={hatchStep} fill={INK} fillOpacity={0.42} />
           <line
             x1={0}
             y1={0}
@@ -201,9 +203,17 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
             points={t.polygon.map(([x, y]) => `${x},${y}`).join(' ')}
             fill={fill}
             fillOpacity={
-              collapsed ? 0.9 : dimmed ? 0.28 : isTarget ? 1 : owner === mySlot ? 0.95 : 0.72
+              collapsed ? 0.9 : dimmed ? 0.3 : isTarget ? 1 : owner === mySlot ? 1 : 0.86
             }
-            stroke={isSelected || isTarget ? '#ffffff' : isSource ? '#e6c84d' : '#14141c'}
+            stroke={
+              isSelected || isTarget
+                ? '#ffffff'
+                : isSource
+                  ? '#ffd77a'
+                  : collapsed
+                    ? '#a9d0d8'
+                    : INK
+            }
             strokeWidth={isSelected ? 5 : isTarget ? 4.5 : isSource ? 2.5 : 1}
             strokeDasharray={isTarget && !isSelected ? '8 6' : undefined}
             onClick={() => {
@@ -228,7 +238,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
             y1={ay}
             x2={bx}
             y2={by}
-            stroke="#0b0b12"
+            stroke={INK}
             strokeWidth={20}
             strokeLinecap="round"
           />
@@ -256,7 +266,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
             y1={ay}
             x2={bx}
             y2={by}
-            stroke="#0b0b12"
+            stroke={INK}
             strokeWidth={10}
             strokeLinecap="round"
           />
@@ -279,7 +289,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
           key={`s${i}`}
           d={lanePath(map, e.a, e.b)}
           fill="none"
-          stroke="#66e0ff"
+          stroke="#1f5f9e"
           strokeOpacity={0.85}
           strokeWidth={map.radius * 0.008}
           strokeDasharray="16 12"

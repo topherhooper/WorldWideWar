@@ -64,6 +64,10 @@ export interface GameSummaryView {
   deadlineAt: string | null;
   mySlot: number | null;
   myLocked: boolean;
+  /** Which variant of the war this is; null for a party, a card game, or a pre-preset game. */
+  presetId?: string | null;
+  /** When it was made, so rows that are otherwise identical can be told apart. */
+  createdAt?: string;
 }
 
 export interface WarGameView {
