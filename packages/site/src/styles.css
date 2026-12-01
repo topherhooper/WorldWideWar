@@ -306,3 +306,19 @@ select {
   background: var(--accent);
   color: var(--accent-ink);
 }
+
+/* What is over, folded under what is live: finished games on Play, past invites on Quorum. */
+.finished-games {
+  margin-top: 0.75rem;
+}
+.finished-games summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--muted);
+}
+.finished-games .game-list {
+  margin-top: 0.5rem;
+}
+.finished-games .game-card {
+  background: transparent;
+}
