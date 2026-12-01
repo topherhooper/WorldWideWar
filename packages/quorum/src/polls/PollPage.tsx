@@ -202,7 +202,7 @@ export function PollPage({ initial }: { initial: PollView }) {
         </p>
       )}
       <p>
-        <Link to="/">All polls</Link>
+        <Link to="/">Back to your invites and polls</Link>
       </p>
     </main>
   );
