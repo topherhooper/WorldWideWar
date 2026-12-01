@@ -86,6 +86,12 @@ declare module 'fastify' {
 export interface AppDeps {
   db: Firestore;
   mailer: Mailer;
+  /**
+   * Where notify() sends: turn, game-over and reminder notices. Separate from `mailer` so
+   * those can be off while mail a person asked for (an invite confirmation) still goes out.
+   * Absent, alerts use `mailer`.
+   */
+  alertMailer?: Mailer;
   verifiers: Verifiers;
   baseUrl: string;
   signer: UnsubSigner;
@@ -116,7 +122,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const { db, verifiers } = deps;
   const notifyDeps: NotifyDeps = {
     db,
-    mailer: deps.mailer,
+    mailer: deps.alertMailer ?? deps.mailer,
     signer: deps.signer,
     baseUrl: deps.baseUrl,
     ...(deps.pusher !== undefined ? { pusher: deps.pusher } : {}),

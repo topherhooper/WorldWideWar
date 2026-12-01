@@ -20,12 +20,17 @@ const mailer =
     ? resendMailer(resendKey, mailFrom)
     : new LogMailer();
 
+// Game alerts by mail are their own switch, off unless GAME_ALERTS=on. Topher found them
+// annoying (#51), but mail a person asked for, like an invite confirmation, should still send.
+const alertMailer = process.env.GAME_ALERTS?.trim() === 'on' ? mailer : new LogMailer();
+
 // Locally and under the emulator there is no FCM, so the default is the log transport.
 const pusher = process.env.PUSH_TRANSPORT === 'fcm' ? fcmPusher() : new LogPusher();
 
 const app = buildApp({
   db: initFirestore(projectId),
   mailer,
+  alertMailer,
   pusher,
   verifiers: realVerifiers({
     tickAudience: process.env.TICK_AUDIENCE ?? baseUrl,

@@ -577,12 +577,16 @@ and will not clobber it), `RESEND_API_KEY` and `UNSUBSCRIBE_SECRET` from Secret 
 Min 0 / max 1 instance — one instance is deliberate; Firestore transactions guard
 correctness anyway.
 
-**Alerts are off.** `MAIL_FROM` and `PUSH_TRANSPORT` are deliberately absent, and the
-pipeline removes them on every deploy, so the server logs turn, game-over and reminder
-notices instead of mailing or pushing them. Turned off on 2026-11-25 because the alerts were
-annoying, and so that relighting the site does not mail every deadline missed during the
-pause in one burst. The comment beside `--remove-env-vars` in `cloudbuild.yaml` says how to
-turn them back on. The test host (`cloudbuild.preview.yaml`) still pushes.
+**Game alerts are off; mail a person asked for is on.** The two were one switch until
+2026-12-01. `MAIL_FROM` is set, so the server has a real mailer, and the one thing that uses
+it today is the Quorum invite confirmation (`packages/server/src/invites.ts`). Turn,
+game-over and reminder notices go through `notify()`, which mails through a second mailer
+that is the log unless `GAME_ALERTS=on`, and pushes only when `PUSH_TRANSPORT=fcm`; the
+pipeline removes both on every deploy. The alerts were turned off on 2026-11-25 because
+Topher found them annoying, and so that relighting the site did not mail every deadline
+missed during the pause in one burst. The comment beside `--remove-env-vars` in
+`cloudbuild.yaml` says how to turn them back on. The test host (`cloudbuild.preview.yaml`)
+still pushes, and inherits `MAIL_FROM`, so an invite answered there sends real mail.
 
 ## Cost
 

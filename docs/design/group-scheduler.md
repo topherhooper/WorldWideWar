@@ -69,11 +69,10 @@ said yes to that time is already down as coming.
 What it does not do yet: edit an invite after making it, remind anyone, cap the guest list
 below 40, or hand out a calendar file.
 
-**The confirmation mail is written and tested but is not being sent on the live site.** Mail
-has been off there since #51 (no `MAIL_FROM`, so the server uses `LogMailer`) because the
-game's turn alerts annoyed Topher. Turning `MAIL_FROM` back on would bring those alerts back
-with it, since they share the one mailer. Sending only the confirmation needs the game alerts
-switched off some other way first.
+The confirmation is the one kind of mail the live site sends. Mail had been off since #51
+because the game's turn alerts annoyed Topher, and both went through one mailer. Topher's
+call on 2026-12-01 was to split them: game alerts have their own switch (`GAME_ALERTS`, off)
+and `MAIL_FROM` is back so a confirmation goes out.
 
 ## Assumptions still standing
 
