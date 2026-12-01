@@ -51,6 +51,20 @@ function popupUnavailable(err: unknown): boolean {
   );
 }
 
+/** Google's settings do not list this page's address for the pop-up. */
+function originNotListed(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code ?? '';
+  return code === 'auth/unauthorized-domain' || code.startsWith('auth/requests-from-referer');
+}
+
+/**
+ * Set on an app that is not served from the Firebase authDomain (Quorum). The redirect flow
+ * cannot work there, because the handshake would cross origins, so a browser with no pop-up
+ * is sent to the sign-in page of the app that is, and comes back signed in through the
+ * shared cookie. Unset on play, which keeps the redirect flow.
+ */
+const SIGNIN_HANDOFF = import.meta.env.VITE_SIGNIN_HANDOFF as string | undefined;
+
 function describeAuthError(err: unknown): string {
   const { code, message } = (err as { code?: string; message?: string } | null) ?? {};
   if (code === 'auth/popup-closed-by-user') {
@@ -141,9 +155,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         // Popup-hostile environments (mobile browsers, strict blockers) get
         // the full-page redirect flow instead of a button that does nothing.
-        if (!popupUnavailable(err)) {
+        const handoff = SIGNIN_HANDOFF !== undefined && SIGNIN_HANDOFF !== '';
+        if (!popupUnavailable(err) && !(handoff && originNotListed(err))) {
           markSigningIn(false);
           throw err;
+        }
+        if (handoff) {
+          markSigningIn(false);
+          const back = encodeURIComponent(window.location.href);
+          window.location.assign(`${SIGNIN_HANDOFF}/signin?return=${back}`);
+          return;
         }
         await signInWithRedirect(auth, provider);
       }
@@ -205,7 +226,8 @@ export function SignInCard({
   );
 }
 
-export function RequireAuth({ children }: { children: ReactNode }) {
+/** The sign-in wall. `heading` is what a signed-out visitor reads above the button. */
+export function RequireAuth({ children, heading }: { children: ReactNode; heading: ReactNode }) {
   const { user } = useAuth();
   const { error, start } = useSignInError();
 
@@ -213,8 +235,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (user === null) {
     return (
       <SignInCard error={error} onSignIn={start}>
-        <h1>play.topherhooper</h1>
-        <p>Games to play with friends.</p>
+        {heading}
       </SignInCard>
     );
   }

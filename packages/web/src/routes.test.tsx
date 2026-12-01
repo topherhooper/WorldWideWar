@@ -21,7 +21,7 @@ vi.mock('firebase/auth', () => {
     __setUser: (user: unknown) => authCallback?.(user),
   };
 });
-vi.mock('./push.js', () => ({
+vi.mock('@www/site/push', () => ({
   disablePush: vi.fn(() => Promise.resolve()),
   enablePush: vi.fn(() => Promise.resolve()),
   pushStatus: vi.fn(() => new Promise(() => {})),
@@ -29,8 +29,6 @@ vi.mock('./push.js', () => ({
 vi.mock('./api.js', () => ({
   api: {
     listGames: vi.fn().mockResolvedValue([]),
-    pastMembers: vi.fn().mockResolvedValue([]),
-    joinPoll: vi.fn(() => new Promise(() => {})),
     getPrefs: vi.fn(() => new Promise(() => {})),
   },
   ApiError: class ApiError extends Error {},
@@ -38,8 +36,9 @@ vi.mock('./api.js', () => ({
 
 const firebaseAuth = await import('firebase/auth');
 const setUser = (firebaseAuth as unknown as { __setUser: (u: unknown) => void }).__setUser;
-const { AuthProvider } = await import('./auth.js');
+const { AuthProvider } = await import('@www/site/auth');
 const { routes } = await import('./routes.js');
+const { quorumPath } = await import('./pages/QuorumMoved.js');
 
 const SIGNED_IN = { uid: 'u1', displayName: 'Bob', email: 'bob@test.dev' };
 
@@ -59,13 +58,8 @@ describe('routes', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders /p/new as the new-poll form, not the poll gate', async () => {
-    renderAt('/p/new', SIGNED_IN);
-    expect(await screen.findByRole('heading', { name: 'New poll' })).toBeTruthy();
-  });
-
-  it('still puts every other route behind the sign-in card when signed out', async () => {
-    for (const path of ['/', '/settings', '/p', '/p/new', '/g/abc']) {
+  it('puts every page behind the sign-in card when signed out', async () => {
+    for (const path of ['/', '/settings', '/g/abc']) {
       renderAt(path, null);
       expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeTruthy();
       expect(screen.getByText(/games to play with friends/i)).toBeTruthy();
@@ -73,44 +67,32 @@ describe('routes', () => {
     }
   });
 
-  it('shows a signed-out friend what they are signing in for, on the poll link', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve({
-            title: 'Board games',
-            organizerName: 'Alice',
-            memberCount: 2,
-            status: 'open',
-          }),
-      }),
-    );
-    renderAt('/p/abc', null);
-    expect(await screen.findByText('Alice')).toBeTruthy();
-    expect(screen.getByText('Board games')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /sign in with google/i })).toBeTruthy();
-    expect(fetch).toHaveBeenCalledWith('/api/polls/abc/preview');
-  });
-
-  it('says a cancelled or missing poll is gone, signed out', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
-    renderAt('/p/gone', null);
-    expect(await screen.findByText(/cancelled or doesn.t exist/i)).toBeTruthy();
-  });
-
-  it('labels the top bar Quorum on poll routes and the game elsewhere, and hides the user bar signed out', async () => {
-    renderAt('/p/new', SIGNED_IN);
-    expect(await screen.findByRole('link', { name: 'Quorum' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Polls' })).toBeTruthy();
-    cleanup();
+  it('names the site in the top bar, links to the other sites, and hides the user bar signed out', async () => {
     renderAt('/settings', SIGNED_IN);
     expect(await screen.findByRole('link', { name: 'play.topherhooper' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Quorum' }).getAttribute('href')).toBe(
+      'https://quorum.topherhooper.com',
+    );
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe(
+      'https://topherhooper.com',
+    );
+    expect(screen.getByRole('link', { name: 'Play' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: /sign out/i })).toBeTruthy();
     cleanup();
-    renderAt('/p/abc', null);
+    renderAt('/', null);
     await screen.findByRole('button', { name: /sign in with google/i });
     expect(screen.queryByRole('button', { name: /sign out/i })).toBeNull();
+  });
+
+  it('forwards the old poll addresses to Quorum, signed in or not', async () => {
+    const replace = vi.fn();
+    vi.stubGlobal('location', { ...window.location, replace });
+    renderAt('/p/abc', null);
+    const link = await screen.findByRole('link', { name: /take me there/i });
+    expect(link.getAttribute('href')).toBe('https://quorum.topherhooper.com/p/abc');
+    expect(replace).toHaveBeenCalledWith('https://quorum.topherhooper.com/p/abc');
+    expect(quorumPath('/p')).toBe('/');
+    expect(quorumPath('/p/new')).toBe('/new');
+    expect(quorumPath('/p/calendar')).toBe('/calendar');
   });
 });

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The site's mark: the family bearded iris. White ruffled standards over deep purple
+       falls, white veining at the throat, a yellow beard. -->
+  <g transform="translate(32 25)">
+    <path d="M0 1C9 -5 25 -3 29 9C31 17 29 24 25 28C23 19 14 10 0 7z" fill="#5a2585"/>
+    <path d="M0 1C-9 -5 -25 -3 -29 9C-31 17 -29 24 -25 28C-23 19 -14 10 0 7z" fill="#5a2585"/>
+    <g fill="#fff" stroke="#b9a2dc" stroke-width="1.4" stroke-linejoin="round">
+      <path d="M0 3C-7 6 -19 3 -21 -7C-23 -17 -14 -24 -6 -22C-1 -20 1 -13 0 3z"/>
+      <path d="M0 3C7 6 19 3 21 -7C23 -17 14 -24 6 -22C1 -20 -1 -13 0 3z"/>
+      <path d="M0 4C-11 -2 -10 -19 0 -24C10 -19 11 -2 0 4z"/>
+    </g>
+    <path d="M-13 -15C-10 -9 -7 -4 -3 0M13 -15C10 -9 7 -4 3 0" fill="none" stroke="#d9cdef" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M0 1C9 3 20 12 20 23C20 32 11 37 0 37C-11 37 -20 32 -20 23C-20 12 -9 3 0 1z" fill="#4b1c74"/>
+    <path d="M0 9C5 12 9 19 9 25C9 31 5 34 0 34C-5 34 -9 31 -9 25C-9 19 -5 12 0 9z" fill="#6a2c96"/>
+    <path d="M-2.5 6L-7 14M2.5 6L7 14M-1.2 8L-3 17M1.2 8L3 17" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".85"/>
+    <ellipse cy="2.5" rx="6.5" ry="3.2" fill="#b79be0"/>
+    <path d="M0 4V12" stroke="#f0c12e" stroke-width="3.6" stroke-linecap="round"/>
+  </g>
+</svg>

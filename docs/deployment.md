@@ -436,6 +436,50 @@ gcloud iam service-accounts add-iam-policy-binding \
 Without it `/api/session/token` fails with a 500 naming `signBlob`, and the other sites simply
 stay signed out; `play.` itself is unaffected.
 
+### Quorum's own site
+
+Quorum is its own app at `quorum.topherhooper.com`: `packages/quorum`, built and deployed
+beside play by the same `cloudbuild.yaml` step, and served by a second Hosting site,
+`topherhooper-quorum`, listed in `firebase.json`. It shares the server (`/api/**` is rewritten
+to `www-api` on both sites), the accounts and the sign-in. What the two apps have in common
+in the browser is `packages/site`: sign-in, the API door, the top bar with the links between
+sites, and the look.
+
+Until 2026-12-01 Quorum was the `/p` pages of play. Poll links live in group chats, so play
+still answers every `/p` address and forwards it (`packages/web/src/pages/QuorumMoved.tsx`);
+`/p/<id>` is the same path on the new site. Mail and push built by the server still say
+`BASE_URL/p/<id>` and reach the poll through that forward.
+
+Sign-in on Quorum uses play's sign-in domain (`authDomain` stays `play.topherhooper.com`, see
+`packages/quorum/.env.production`). So `quorum.topherhooper.com` needs the first two rows of
+"Sign-in origins" and not the third, exactly like the front page. A browser that cannot open
+the pop-up, or one that tries before those two rows are added, is sent to
+`play.topherhooper.com/signin?return=…` and comes back signed in through the shared cookie
+(`VITE_SIGNIN_HANDOFF`, `packages/site/src/auth.tsx`).
+
+**`firebase deploy --only hosting` now deploys both sites, and fails if the second does not
+exist.** The one-time setup, in this order, before the first production deploy that carries
+`packages/quorum`:
+
+```bash
+# 1. The Hosting site.
+npx firebase-tools hosting:sites:create topherhooper-quorum --project fluted-citizen-269819
+
+# 2. The custom domain: the same call the test host used, against this site. It answers
+#    with the DNS records to add to the Cloud DNS zone `topherhooper-com` (see "DNS").
+curl -X POST \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  -H "x-goog-user-project: fluted-citizen-269819" \
+  -H "Content-Type: application/json" --data '{}' \
+  "https://firebasehosting.googleapis.com/v1beta1/projects/fluted-citizen-269819/sites/topherhooper-quorum/customDomains?customDomainId=quorum.topherhooper.com"
+
+# 3. Sign-in origins, rows 1 and 2, with quorum.topherhooper.com appended to the live
+#    lists. Both calls replace the whole list: read it first.
+```
+
+The test host still serves play only. A test build of play forwards `/p` to the live Quorum
+unless `VITE_QUORUM_URL` says otherwise (`packages/site/src/sites.ts`).
+
 ### The test host
 
 `test.topherhooper.com` serves a web build against a tagged, zero-traffic Cloud Run revision,

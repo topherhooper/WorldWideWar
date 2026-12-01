@@ -11,7 +11,7 @@ import type {
 import { BASE_INCOME, TERRITORIES_PER_INCOME, regionBonusFor, suppliedCount } from '@www/engine';
 
 import { formatRemaining, playerColor } from '../format.js';
-import { useNow } from '../useNow.js';
+import { useNow } from '@www/site/time';
 
 export type EntryMode = 'move' | 'deploy';
 

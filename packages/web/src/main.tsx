@@ -2,8 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 
-import { AuthProvider } from './auth.js';
+import { AuthProvider } from '@www/site/auth';
 import { routes } from './routes.js';
+import '@www/site/styles.css';
 import './styles.css';
 
 const router = createBrowserRouter(routes);
