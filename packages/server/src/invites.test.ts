@@ -112,6 +112,28 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
     expect(sent.text).toMatch(/When: \w+day, \w+ \d+ at \d+:\d\d [AP]M C[SD]T/);
   });
 
+  it('keeps an optional end time, shows it, and says it in the mail', async () => {
+    const start = Date.now() + 48 * HOUR;
+    const { id } = await createInvite(db, alice, {
+      title: 'Game night',
+      startsAt: new Date(start).toISOString(),
+      endsAt: new Date(start + 3 * HOUR).toISOString(),
+      timeZone: 'America/Chicago',
+    });
+    expect((await getInvitePublic(db, id)).endsAt).toBe(new Date(start + 3 * HOUR).toISOString());
+    await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
+    expect(mailer.sent[0].text).toMatch(/When: .+ at \d+:\d\d [AP]M C[SD]T to \d+:\d\d [AP]M/);
+    // an end at or before the start, or more than a day out, is refused
+    const bad = (endsAt: string) =>
+      statusOf(
+        createInvite(db, alice, { title: 'x', startsAt: new Date(start).toISOString(), endsAt }),
+      );
+    expect(await bad(new Date(start).toISOString())).toBe(400);
+    expect(await bad(new Date(start + 25 * HOUR).toISOString())).toBe(400);
+    // and without one the invite has none
+    expect((await getInvitePublic(db, await make())).endsAt).toBeNull();
+  });
+
   it('refuses a bad invite and a bad answer, and mails nobody for them', async () => {
     expect(await statusOf(createInvite(db, alice, { title: '', startsAt: iso(HOUR) }))).toBe(400);
     expect(await statusOf(createInvite(db, alice, { title: 'x', startsAt: iso(-HOUR) }))).toBe(400);

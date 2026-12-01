@@ -234,10 +234,15 @@ export function confirmationMail(
     minute: '2-digit',
     timeZoneName: 'short',
   }).format(invite.startsAt.toDate());
+  // "to 10:00 PM": the end is only ever a time on the same night (or a span of under a day).
+  const until =
+    invite.endsAt === null
+      ? ''
+      : ` to ${new Intl.DateTimeFormat('en-US', { timeZone: invite.timeZone, hour: 'numeric', minute: '2-digit' }).format(invite.endsAt.toDate())}`;
   const lines = [
     `${SAID[answer]}: ${invite.title}`,
     '',
-    `When: ${when}`,
+    `When: ${when}${until}`,
     ...(invite.where !== '' ? [`Where: ${invite.where}`] : []),
     `Host: ${invite.hostName}`,
     ...(invite.note !== '' ? ['', invite.note] : []),

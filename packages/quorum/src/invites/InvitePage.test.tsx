@@ -144,6 +144,24 @@ describe('InvitePage', () => {
     expect(localStorage.getItem('quorum-invite-i1')).toBe('tok-2');
   });
 
+  it('shows when it ends, if the host said', async () => {
+    const start = new Date('2030-06-01T19:00');
+    const end = new Date('2030-06-01T22:30');
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          json(invite({ startsAt: start.toISOString(), endsAt: end.toISOString() })),
+        ),
+    );
+    renderPage();
+    await screen.findByRole('heading', { name: 'Game night' });
+    const time = (d: Date) =>
+      d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    expect(screen.getByText(new RegExp(`at ${time(start)} to ${time(end)}$`))).toBeTruthy();
+  });
+
   it('a cancelled invite still reads and takes no answers; a missing one says so', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ status: 'cancelled' }))));
     renderPage();
@@ -200,14 +218,38 @@ describe('NewInvite', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
     expect(screen.getByText('Pick a day and a time.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2030-06-01' } });
-    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '19:00' } });
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '19:00' } });
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'Our place' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
     expect(await screen.findByText('the invite')).toBeTruthy();
     const sent = createInvite.mock.calls[0][0] as Record<string, unknown>;
     expect(sent).toMatchObject({ title: 'Game night', where: 'Our place' });
     expect(sent.startsAt).toBe(new Date('2030-06-01T19:00').toISOString());
+    expect(sent.endsAt).toBeUndefined(); // the end is optional, and left out when not given
     expect(sent.fromPollId).toBeUndefined();
+  });
+
+  it('takes an optional end time, and reads one before the start as after midnight', async () => {
+    createInvite.mockResolvedValue({ id: 'i9' });
+    const fill = (end: string) => {
+      renderAt('/invite');
+      fireEvent.change(screen.getByLabelText('What is it?'), { target: { value: 'Game night' } });
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2030-06-01' } });
+      fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '19:00' } });
+      fireEvent.change(screen.getByLabelText('Ends (optional)'), { target: { value: end } });
+      fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
+    };
+    fill('22:30');
+    expect(await screen.findByText('the invite')).toBeTruthy();
+    expect((createInvite.mock.calls[0][0] as { endsAt: string }).endsAt).toBe(
+      new Date('2030-06-01T22:30').toISOString(),
+    );
+    cleanup();
+    fill('01:00');
+    expect(await screen.findByText('the invite')).toBeTruthy();
+    expect((createInvite.mock.calls[1][0] as { endsAt: string }).endsAt).toBe(
+      new Date('2030-06-02T01:00').toISOString(),
+    );
   });
 
   it('from a locked poll, shows the locked time and sends only the poll', async () => {
