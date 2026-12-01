@@ -217,36 +217,199 @@ const SAID: Record<InviteAnswer, string> = {
   no: "You're out",
 };
 
-/** The words of the confirmation mail. Exported so a test can read them. */
+const html = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** A Google Calendar link that opens with the event filled in. Two hours if no end was given. */
+function calendarLink(invite: InviteDoc, link: string): string {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const start = invite.startsAt.toDate();
+  const end = invite.endsAt?.toDate() ?? new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: invite.title,
+    dates: `${stamp(start)}/${stamp(end)}`,
+    details: [invite.note, link].filter((s) => s !== '').join('\n\n'),
+    ...(invite.where !== '' ? { location: invite.where } : {}),
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/**
+ * The same event as a calendar file (RFC 5545). Attached to the mail, it is what makes Gmail,
+ * Apple Mail and Outlook show the event above the message with a button to add it, without
+ * the guest having to find the link.
+ *
+ * METHOD is PUBLISH, not REQUEST. REQUEST would make the mail client draw its own Yes / Maybe /
+ * No buttons, whose answers go by email to the organizer and never reach this site; the
+ * invite's own buttons are the ones that count. The UID is the invite's id, so a second mail
+ * about the same invite (a changed answer) updates the one calendar entry instead of adding
+ * another.
+ */
+export function calendarFile(inviteId: string, invite: InviteDoc, link: string): string {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const esc = (s: string) =>
+    s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  // Lines longer than 75 octets are folded: a line break, then a space.
+  const fold = (line: string): string => {
+    const bytes = Buffer.from(line, 'utf8');
+    if (bytes.length <= 75) return line;
+    const parts: string[] = [];
+    let rest = line;
+    while (Buffer.byteLength(rest, 'utf8') > 75) {
+      let cut = 74;
+      while (Buffer.byteLength(rest.slice(0, cut), 'utf8') > 74) cut--;
+      parts.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    parts.push(rest);
+    return parts.join('\r\n ');
+  };
+  const start = invite.startsAt.toDate();
+  const end = invite.endsAt?.toDate() ?? new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const details = [invite.note, `Who's coming, or change your answer: ${link}`].filter(
+    (s) => s !== '',
+  );
+  return (
+    [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//topherhooper.com//Quorum//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${inviteId}@quorum.topherhooper.com`,
+      `DTSTAMP:${stamp(new Date())}`,
+      `DTSTART:${stamp(start)}`,
+      `DTEND:${stamp(end)}`,
+      `SUMMARY:${esc(invite.title)}`,
+      ...(invite.where !== '' ? [`LOCATION:${esc(invite.where)}`] : []),
+      `DESCRIPTION:${esc(details.join('\n\n'))}`,
+      `URL:${link}`,
+      'STATUS:CONFIRMED',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ]
+      .map(fold)
+      .join('\r\n') + '\r\n'
+  );
+}
+
+const SAID_LONG: Record<InviteAnswer, string> = {
+  yes: "You're in.",
+  maybe: "You're a maybe.",
+  no: "You can't make it.",
+};
+/** The colours of the answer badge: [text, background], the site's leaf, sun and ember. */
+const BADGE: Record<InviteAnswer, [string, string]> = {
+  yes: ['#356b24', '#e2efd9'],
+  maybe: ['#7a5a00', '#fbefc7'],
+  no: ['#b3321c', '#fbe9e4'],
+};
+
+/**
+ * The confirmation a guest gets for an answer: the invitation again, what they said, a way
+ * back to change it, and a one-tap way into their calendar. Sent as HTML with a plain-text
+ * twin, because half of mail is read in clients that show only one of them. The HTML is
+ * tables and inline styles on purpose; that is what mail clients render reliably. Exported so
+ * a test can read it.
+ */
 export function confirmationMail(
   inviteId: string,
   invite: InviteDoc,
   to: string,
   answer: InviteAnswer,
   quorumUrl: string,
-): { to: string; subject: string; text: string } {
-  const when = new Intl.DateTimeFormat('en-US', {
-    timeZone: invite.timeZone,
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(invite.startsAt.toDate());
-  const lines = [
-    `${SAID[answer]}: ${invite.title}`,
+): {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: { filename: string; content: string; contentType: string }[];
+} {
+  const zone = { timeZone: invite.timeZone };
+  const fmt = (o: Intl.DateTimeFormatOptions, d: Date) =>
+    new Intl.DateTimeFormat('en-US', { ...zone, ...o }).format(d);
+  const start = invite.startsAt.toDate();
+  const day = fmt({ weekday: 'long', month: 'long', day: 'numeric' }, start);
+  const time = fmt({ hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }, start);
+  // "to 10:00 PM": the end is only ever a time on the same night (or a span of under a day).
+  const until =
+    invite.endsAt === null
+      ? ''
+      : ` to ${fmt({ hour: 'numeric', minute: '2-digit' }, invite.endsAt.toDate())}`;
+  const when = `${day} at ${time}${until}`;
+  const link = `${quorumUrl}/i/${inviteId}`;
+  const calendar = answer === 'no' ? null : calendarLink(invite, link);
+  // The date is in the subject so the mail is findable later by searching for the day.
+  const subject = `${SAID[answer]}: ${invite.title} (${fmt({ weekday: 'short', month: 'short', day: 'numeric' }, start)})`;
+  const why = `You got this because someone answered this invite with your email address. If that wasn't you, ignore it.`;
+
+  const text = [
+    `${SAID_LONG[answer]} ${invite.title}`,
     '',
     `When: ${when}`,
     ...(invite.where !== '' ? [`Where: ${invite.where}`] : []),
     `Host: ${invite.hostName}`,
     ...(invite.note !== '' ? ['', invite.note] : []),
     '',
-    `Change your answer or see who's coming: ${quorumUrl}/i/${inviteId}`,
+    `Change your answer or see who's coming: ${link}`,
+    ...(calendar !== null ? [`Add it to Google Calendar: ${calendar}`] : []),
     '',
-    `You got this because someone answered this invite with your email address. If that wasn't you, ignore it.`,
-  ];
-  return { to, subject: `${SAID[answer]}: ${invite.title}`, text: lines.join('\n') };
+    why,
+  ].join('\n');
+
+  const [badgeInk, badgeFill] = BADGE[answer];
+  const label =
+    'font-size:11px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;color:#655a76;';
+  const fact = 'font-size:19px;font-weight:bold;color:#2a1c3d;padding-bottom:14px;';
+  const button =
+    'display:inline-block;padding:12px 22px;border-radius:999px;font-weight:bold;font-size:15px;text-decoration:none;';
+  const body = `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#cfe9e6;">
+<div style="display:none;max-height:0;overflow:hidden;">${html(`${SAID_LONG[answer]} ${when}${invite.where !== '' ? `, ${invite.where}` : ''}.`)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#cfe9e6;">
+<tr><td align="center" style="padding:28px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fdfcf9;border-radius:14px;font-family:Arial,Helvetica,sans-serif;color:#2a1c3d;">
+    <tr><td align="center" style="padding:30px 28px 6px;">
+      <div style="font-size:14px;font-weight:bold;color:#5e367c;">${html(invite.hostName)} is having people over</div>
+      <div style="font-size:36px;line-height:1.05;font-weight:bold;letter-spacing:-1px;padding:8px 0 14px;">${html(invite.title)}</div>
+      <span style="display:inline-block;padding:7px 16px;border-radius:999px;background:${badgeFill};color:${badgeInk};font-weight:bold;font-size:15px;">${html(SAID_LONG[answer])}</span>
+    </td></tr>
+    <tr><td align="center" style="padding:22px 28px 4px;">
+      <div style="${label}">When</div>
+      <div style="${fact}">${html(when)}</div>
+      ${invite.where !== '' ? `<div style="${label}">Where</div><div style="${fact}">${html(invite.where)}</div>` : ''}
+      ${invite.note !== '' ? `<div style="font-size:15px;line-height:1.5;padding-bottom:14px;white-space:pre-wrap;">${html(invite.note)}</div>` : ''}
+    </td></tr>
+    <tr><td align="center" style="padding:6px 28px 30px;">
+      <a href="${html(link)}" style="${button}background:#5e367c;color:#ffffff;">See who's coming or change your answer</a>
+      ${calendar !== null ? `<div style="padding-top:14px;"><a href="${html(calendar)}" style="color:#5e367c;font-weight:bold;font-size:14px;">Add to Google Calendar</a></div>` : ''}
+    </td></tr>
+  </table>
+  <div style="max-width:520px;padding:16px 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#3d5a5e;">${html(why)}<br>Sent by Quorum, on topherhooper.com.</div>
+</td></tr>
+</table>
+</body>
+</html>`;
+  return {
+    to,
+    subject,
+    text,
+    html: body,
+    // Nothing to put in a calendar for someone who is not coming.
+    ...(answer === 'no'
+      ? {}
+      : {
+          attachments: [
+            {
+              filename: 'invite.ics',
+              content: calendarFile(inviteId, invite, link),
+              contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+            },
+          ],
+        }),
+  };
 }
 
 /**

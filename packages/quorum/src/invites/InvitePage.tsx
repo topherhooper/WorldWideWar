@@ -185,7 +185,7 @@ export function InvitePage() {
         <dl className="invite-facts">
           <div>
             <dt>When</dt>
-            <dd>{formatWhen(view.startsAt)}</dd>
+            <dd>{formatWhen(view.startsAt, view.endsAt)}</dd>
           </div>
           {view.where !== '' && (
             <div>

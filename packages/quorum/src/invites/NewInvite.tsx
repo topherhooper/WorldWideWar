@@ -18,6 +18,7 @@ export function NewInvite() {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [where, setWhere] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +45,7 @@ export function NewInvite() {
       return;
     }
     let startsAt: string | undefined;
+    let endsAt: string | undefined;
     if (pollId === null) {
       const when = new Date(`${date}T${time}`);
       if (date === '' || time === '' || Number.isNaN(when.getTime())) {
@@ -51,6 +53,12 @@ export function NewInvite() {
         return;
       }
       startsAt = when.toISOString();
+      if (endTime !== '') {
+        // Only a time is asked for. One at or before the start means after midnight.
+        const end = new Date(`${date}T${endTime}`);
+        if (end.getTime() <= when.getTime()) end.setDate(end.getDate() + 1);
+        endsAt = end.toISOString();
+      }
     }
     setError(null);
     setBusy(true);
@@ -60,7 +68,9 @@ export function NewInvite() {
         where: where.trim(),
         note: note.trim(),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        ...(pollId !== null ? { fromPollId: pollId } : { startsAt: startsAt as string }),
+        ...(pollId !== null
+          ? { fromPollId: pollId }
+          : { startsAt: startsAt as string, ...(endsAt !== undefined ? { endsAt } : {}) }),
       });
       await navigate(`/i/${id}`);
     } catch (err) {
@@ -86,7 +96,11 @@ export function NewInvite() {
         {pollId !== null ? (
           <p>
             <strong>When</strong>{' '}
-            {locked !== null ? formatWhen(locked.startsAt) : <span className="muted">…</span>}{' '}
+            {locked !== null ? (
+              formatWhen(locked.startsAt, locked.endsAt)
+            ) : (
+              <span className="muted">…</span>
+            )}{' '}
             <span className="muted">(the time you locked)</span>
           </p>
         ) : (
@@ -96,8 +110,12 @@ export function NewInvite() {
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </label>
             <label className="poll-field">
-              Time
+              Starts
               <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            </label>
+            <label className="poll-field">
+              Ends (optional)
+              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
             </label>
           </div>
         )}
