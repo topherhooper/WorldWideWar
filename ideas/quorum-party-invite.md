@@ -39,6 +39,13 @@ build on that branch if it has not merged.
   adds grid polls with no Yes/No answers yet. An invite that grows out of a locked poll has
   to work for both shapes of poll or say which.
 
+Later the same day Topher added: "If possible it would be great to send some sort of confirmation
+email." Read here as: a guest who answers gets an email confirming it, with the what, when and
+where. Mail is switched off on the live site since #51 (no `MAIL_FROM`, so `LogMailer`), because
+the game's turn alerts annoyed him. A confirmation email means turning the mailer back on for
+this one kind of message without bringing the game alerts back with it; `notify()` in
+`packages/server/src/notify.ts` is the one door all mail goes through.
+
 ## Assumed, not asked
 
 - A "party invite" is an invitation to a real-world get-together (what, when, where, who is
