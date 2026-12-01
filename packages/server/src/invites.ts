@@ -234,6 +234,66 @@ function calendarLink(invite: InviteDoc, link: string): string {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+/**
+ * The same event as a calendar file (RFC 5545). Attached to the mail, it is what makes Gmail,
+ * Apple Mail and Outlook show the event above the message with a button to add it, without
+ * the guest having to find the link.
+ *
+ * METHOD is PUBLISH, not REQUEST. REQUEST would make the mail client draw its own Yes / Maybe /
+ * No buttons, whose answers go by email to the organizer and never reach this site; the
+ * invite's own buttons are the ones that count. The UID is the invite's id, so a second mail
+ * about the same invite (a changed answer) updates the one calendar entry instead of adding
+ * another.
+ */
+export function calendarFile(inviteId: string, invite: InviteDoc, link: string): string {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const esc = (s: string) =>
+    s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  // Lines longer than 75 octets are folded: a line break, then a space.
+  const fold = (line: string): string => {
+    const bytes = Buffer.from(line, 'utf8');
+    if (bytes.length <= 75) return line;
+    const parts: string[] = [];
+    let rest = line;
+    while (Buffer.byteLength(rest, 'utf8') > 75) {
+      let cut = 74;
+      while (Buffer.byteLength(rest.slice(0, cut), 'utf8') > 74) cut--;
+      parts.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    parts.push(rest);
+    return parts.join('\r\n ');
+  };
+  const start = invite.startsAt.toDate();
+  const end = invite.endsAt?.toDate() ?? new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const details = [invite.note, `Who's coming, or change your answer: ${link}`].filter(
+    (s) => s !== '',
+  );
+  return (
+    [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//topherhooper.com//Quorum//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${inviteId}@quorum.topherhooper.com`,
+      `DTSTAMP:${stamp(new Date())}`,
+      `DTSTART:${stamp(start)}`,
+      `DTEND:${stamp(end)}`,
+      `SUMMARY:${esc(invite.title)}`,
+      ...(invite.where !== '' ? [`LOCATION:${esc(invite.where)}`] : []),
+      `DESCRIPTION:${esc(details.join('\n\n'))}`,
+      `URL:${link}`,
+      'STATUS:CONFIRMED',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ]
+      .map(fold)
+      .join('\r\n') + '\r\n'
+  );
+}
+
 const SAID_LONG: Record<InviteAnswer, string> = {
   yes: "You're in.",
   maybe: "You're a maybe.",
@@ -259,7 +319,13 @@ export function confirmationMail(
   to: string,
   answer: InviteAnswer,
   quorumUrl: string,
-): { to: string; subject: string; text: string; html: string } {
+): {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: { filename: string; content: string; contentType: string }[];
+} {
   const zone = { timeZone: invite.timeZone };
   const fmt = (o: Intl.DateTimeFormatOptions, d: Date) =>
     new Intl.DateTimeFormat('en-US', { ...zone, ...o }).format(d);
@@ -326,7 +392,24 @@ export function confirmationMail(
 </table>
 </body>
 </html>`;
-  return { to, subject, text, html: body };
+  return {
+    to,
+    subject,
+    text,
+    html: body,
+    // Nothing to put in a calendar for someone who is not coming.
+    ...(answer === 'no'
+      ? {}
+      : {
+          attachments: [
+            {
+              filename: 'invite.ics',
+              content: calendarFile(inviteId, invite, link),
+              contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+            },
+          ],
+        }),
+  };
 }
 
 /**

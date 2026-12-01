@@ -121,6 +121,32 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
     expect(sent.html).toContain('Our place');
     expect(sent.html).toContain(`https://quorum.test/i/${id}`);
     expect(sent.html).toContain('Add to Google Calendar');
+    // and as a calendar file, which is what a mail client turns into an event card
+    expect(sent.attachments).toHaveLength(1);
+    const ics = sent.attachments?.[0];
+    expect(ics?.filename).toBe('invite.ics');
+    expect(ics?.contentType).toContain('text/calendar');
+    const lines = (ics?.content ?? '').split('\r\n');
+    expect(lines[0]).toBe('BEGIN:VCALENDAR');
+    expect(lines).toContain('METHOD:PUBLISH');
+    expect(lines).toContain(
+      `UID:${id}@quorum.test`.replace('quorum.test', 'quorum.topherhooper.com'),
+    );
+    expect(lines).toContain('SUMMARY:Game night');
+    expect(lines).toContain('LOCATION:Our place');
+    expect(lines.find((l) => l.startsWith('DTSTART:'))).toMatch(/^DTSTART:\d{8}T\d{6}Z$/);
+    // two hours when the host gave no end
+    const at = (k: string) => (lines.find((l) => l.startsWith(k)) ?? '').slice(k.length);
+    const parse = (s: string) =>
+      Date.UTC(
+        +s.slice(0, 4),
+        +s.slice(4, 6) - 1,
+        +s.slice(6, 8),
+        +s.slice(9, 11),
+        +s.slice(11, 13),
+      );
+    expect(parse(at('DTEND:')) - parse(at('DTSTART:'))).toBe(2 * HOUR);
+    expect(lines.every((l) => Buffer.byteLength(l, 'utf8') <= 75)).toBe(true);
   });
 
   it('keeps an optional end time, shows it, and says it in the mail', async () => {
@@ -159,6 +185,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
     expect(sent.html).toContain('You can&#39;t make it.');
     expect(sent.html).not.toContain('calendar.google.com');
     expect(sent.text).not.toContain('calendar.google.com');
+    expect(sent.attachments).toBeUndefined();
+    // commas, semicolons and line breaks are escaped in the calendar file
+    await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
+    const ics = mailer.sent[1].attachments?.[0].content ?? '';
+    expect(ics).toContain('SUMMARY:Fish & <chips>');
+    expect(ics).toContain('LOCATION:The "Anchor"');
+    const { id: other } = await createInvite(db, alice, {
+      title: 'Tea, cake; talk',
+      startsAt: iso(48 * HOUR),
+      note: 'Line one\nLine two',
+    });
+    await rsvpInvite(db, mail(), other, { ...dana, answer: 'maybe' });
+    const second = mailer.sent[2].attachments?.[0].content ?? '';
+    expect(second).toContain('SUMMARY:Tea\\, cake\\; talk');
+    expect(second).toContain('DESCRIPTION:Line one\\nLine two');
   });
 
   it('refuses a bad invite and a bad answer, and mails nobody for them', async () => {
