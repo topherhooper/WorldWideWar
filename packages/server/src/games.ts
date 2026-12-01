@@ -226,7 +226,7 @@ export async function getView(
     turnCap: rules.turnCap,
     rules,
     presetId: game.presetId ?? null,
-    presetName: preset?.name ?? (contest === 'tiers' ? 'Tiers' : 'Pact'),
+    presetName: preset?.name ?? (contest === 'tiers' ? 'Mind Readers' : 'Alliances'),
     tiersTopic,
     lobbyListSlots,
     map: parseMap(game),
@@ -593,5 +593,7 @@ export async function listGames(db: Firestore, user: AuthedUser): Promise<GameSu
     deadlineAt: doc.deadlineAt?.toDate().toISOString() ?? null,
     mySlot,
     myLocked: lockedByGame.get(id) ?? false,
+    presetId: isWarDoc(doc) ? (doc.presetId ?? null) : null,
+    createdAt: doc.createdAt.toDate().toISOString(),
   }));
 }

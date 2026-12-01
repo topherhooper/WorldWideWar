@@ -30,6 +30,13 @@ works.
 
 ## What each mode is today
 
+**Names.** This document calls each mode by its id, which is the mechanism's name and never
+changes. Players see different words, chosen on 2026-12-01 to say what you do in the game:
+`pact` is Alliances, `pact-blitz` Quick Alliances, `tiers` Mind Readers, `tiers-v2` Quick
+Mind Readers, `survival` Survive Together, the `traitor` party Dinner Party Mystery and the
+`together` party Bedtime Mystery. S.A.C.R.E. Bleu! keeps its name. Where the prose below says
+"Pact" or "Tiers" in bold it means the mechanism.
+
 ### The five war presets
 
 A preset is the identity a war game is created with: it fixes the contest, the tiers payout and

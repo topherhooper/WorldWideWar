@@ -42,6 +42,8 @@ steps:
     env:
       # Sign-in redirects only work when the auth domain is the page's own origin.
       - VITE_FIREBASE_AUTH_DOMAIN=$_AUTH_DOMAIN
+      # The test host still pushes, so it keeps the Settings page that production hides.
+      - VITE_ALERTS=on
     args:
       - -c
       - |
