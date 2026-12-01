@@ -35,12 +35,12 @@ const escape = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCod
 const shell = (body: string): string => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Unsubscribe — World Wide War</title>
+<title>Unsubscribe — play.topherhooper</title>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; margin: 4rem auto; max-width: 32rem; padding: 0 1rem; }
   button { font: inherit; padding: .5rem 1rem; cursor: pointer; }
 </style></head>
-<body><h1>World Wide War</h1>${body}</body></html>`;
+<body><h1>play.topherhooper</h1>${body}</body></html>`;
 
 /** Shown when a link is truncated or mangled in transit, which mail clients do. */
 export function unsubscribeErrorPage(settingsUrl: string): string {
@@ -59,9 +59,9 @@ export function unsubscribePage(opts: {
   settingsUrl: string;
 }): string {
   const body = opts.done
-    ? `<p>You will no longer receive email from World Wide War.</p>
+    ? `<p>You will no longer receive email from play.topherhooper.</p>
        <p>Changed your mind? <a href="${escape(opts.settingsUrl)}">Turn notifications back on</a>.</p>`
-    : `<p>Stop receiving all email from World Wide War?</p>
+    : `<p>Stop receiving all email from play.topherhooper?</p>
        <form method="post">
          <input type="hidden" name="u" value="${escape(opts.uid)}" />
          <input type="hidden" name="s" value="${escape(opts.signature)}" />

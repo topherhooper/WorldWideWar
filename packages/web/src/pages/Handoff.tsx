@@ -7,7 +7,7 @@ import { safeReturnUrl, shareSession } from '../session.js';
 /**
  * `/signin?return=<url>`: where another topherhooper.com site sends a visitor whose browser
  * will not open its own Google pop-up. It sits outside the game's layout and names the
- * domain, not the game, because the visitor did not ask for World Wide War. Once signed in
+ * domain, not the games site, because the visitor did not ask for it. Once signed in
  * it sets the shared cookie and sends the browser back, now signed in there too.
  */
 export function SignInHandoff() {

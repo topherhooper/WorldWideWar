@@ -14,7 +14,7 @@ self.addEventListener('push', (event) => {
   // iOS revokes push permission from a site that receives a push without showing one,
   // so this must always show something, even for a malformed payload.
   event.waitUntil(
-    self.registration.showNotification(n.title ?? 'World Wide War', {
+    self.registration.showNotification(n.title ?? 'play.topherhooper', {
       body: n.body ?? '',
       icon: n.icon ?? '/icon-192.png',
       data: { link },

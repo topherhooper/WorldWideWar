@@ -42,7 +42,7 @@ steps:
       # --update-env-vars merges, leaving the two out is not enough; the removal has
       # to be explicit or the previous revision's values carry over. To turn alerts
       # back on, delete this line and put these back on the line above:
-      #   MAIL_FROM=World Wide War <noreply@mail.topherhooper.com>  (a Resend-verified domain)
+      #   MAIL_FROM=play.topherhooper <noreply@mail.topherhooper.com>  (a Resend-verified domain)
       #   PUSH_TRANSPORT=fcm
       - --remove-env-vars=MAIL_FROM,PUSH_TRANSPORT
 

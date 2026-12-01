@@ -109,7 +109,7 @@ function main(): void {
   }
 
   const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>World Wide War — generated maps</title>
+<html lang="en"><head><meta charset="utf-8"><title>play.topherhooper — generated maps</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; padding: 2rem; background: #0b0e15; color: #e8ecf4;

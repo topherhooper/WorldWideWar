@@ -7,7 +7,7 @@ export function InstallHelp() {
         Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
       </li>
       <li>
-        Open World Wide War from your home screen, come back to Settings, and tap{' '}
+        Open play.topherhooper from your home screen, come back to Settings, and tap{' '}
         <strong>Turn on notifications</strong>.
       </li>
     </ol>

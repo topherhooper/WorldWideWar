@@ -1,6 +1,6 @@
 {
-  "name": "World Wide War",
-  "short_name": "WWW",
+  "name": "play.topherhooper",
+  "short_name": "play",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

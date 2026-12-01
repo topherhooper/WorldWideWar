@@ -68,7 +68,7 @@ describe('routes', () => {
     for (const path of ['/', '/settings', '/p', '/p/new', '/g/abc']) {
       renderAt(path, null);
       expect(await screen.findByRole('button', { name: /sign in with google/i })).toBeTruthy();
-      expect(screen.getByText(/simultaneous secret orders/i)).toBeTruthy();
+      expect(screen.getByText(/games to play with friends/i)).toBeTruthy();
       cleanup();
     }
   });
@@ -107,7 +107,7 @@ describe('routes', () => {
     expect(screen.getByRole('link', { name: 'Polls' })).toBeTruthy();
     cleanup();
     renderAt('/settings', SIGNED_IN);
-    expect(await screen.findByRole('link', { name: 'World Wide War' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'play.topherhooper' })).toBeTruthy();
     cleanup();
     renderAt('/p/abc', null);
     await screen.findByRole('button', { name: /sign in with google/i });
