@@ -11,6 +11,7 @@ import { seatsHeld, seatsStanding } from '../seats.js';
 import { playBotGame } from '../simulate.js';
 import { checkVictory, rankPlayers } from '../victory.js';
 import {
+  catastrophesFor,
   assignStarts,
   draftOrder,
   pickProblem,
@@ -26,6 +27,17 @@ const idOf = (map: ReturnType<typeof realMap>, name: string): number => {
   if (found === undefined) throw new Error(`no ${name}`);
   return found.id;
 };
+
+describe('a chosen catastrophe', () => {
+  it('is the one the map gets, whatever the seed would have drawn', () => {
+    const all = catastrophesFor('us');
+    expect(all.length).toBeGreaterThan(1);
+    for (const one of all) {
+      expect(realMap('us', 4, 'same seed', null, one.id).catastrophe?.id).toBe(one.id);
+    }
+    expect(() => realMap('us', 4, 's', null, 'black-death')).toThrow(/unknown catastrophe/);
+  });
+});
 
 describe('the world', () => {
   const world = realMap('world', 6, 'w');

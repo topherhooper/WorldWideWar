@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
-import { MAX_START_CHOICES, powerAt, REAL_MAPS, realMap, scenariosFor } from '@www/engine';
+import {
+  catastrophesFor,
+  MAX_START_CHOICES,
+  powerAt,
+  REAL_MAPS,
+  realMap,
+  scenariosFor,
+} from '@www/engine';
 import type { GeneratedMap, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
@@ -18,19 +25,22 @@ const initials = (name: string) =>
     .join('');
 
 /**
- * Which real map the game is on, as three pictures. The host taps one; everyone else sees
- * which it is. The outlines are the real maps, drawn small.
+ * Which real map the game is on, as pictures. The host taps one to choose it; anyone else
+ * seated taps one to vote for it, and the votes sit on the picture as dots in the voters'
+ * colours. The outlines are the real maps, drawn small.
  */
 export function MapChooser({
   mapId,
   canChange,
   busy,
   onChange,
+  ballot,
 }: {
   mapId: string;
   canChange: boolean;
   busy: boolean;
   onChange: (mapId: string) => void;
+  ballot: Ballot;
 }) {
   const maps = useMemo(
     () => REAL_MAPS.map((info) => ({ info, map: realMap(info.id, info.minPlayers, 'preview') })),
@@ -45,11 +55,15 @@ export function MapChooser({
             key={info.id}
             type="button"
             aria-pressed={on}
-            disabled={busy || (!canChange && !on)}
+            className={ballot.mine === info.id ? 'is-my-vote' : undefined}
+            disabled={busy || (!canChange && !on && ballot.cast === undefined)}
             onClick={() => {
-              if (canChange && !on) onChange(info.id);
+              if (canChange) {
+                if (!on) onChange(info.id);
+              } else ballot.cast?.(ballot.mine === info.id ? null : info.id);
             }}
           >
+            <Voters slots={ballot.votes[info.id]} />
             <svg viewBox={mapFrame(map).viewBox} aria-hidden="true">
               {map.territories.flatMap((t) =>
                 outlines(t).map((points, i) => (
@@ -75,8 +89,80 @@ export function MapChooser({
 }
 
 /**
- * How the game starts: a free draft, or a moment in history. The host taps one; everyone else
- * sees which it is.
+ * The votes on one question: who voted for each option, the viewer's own vote, and how to
+ * cast one (absent for someone who is not seated, and for the host, whose tap decides).
+ */
+export interface Ballot {
+  votes: Record<string, number[]>;
+  mine: string | null;
+  cast?: (option: string | null) => void;
+}
+
+/** Who voted for an option: one dot each, in their colour. */
+function Voters({ slots }: { slots: number[] | undefined }) {
+  if (slots === undefined || slots.length === 0) return null;
+  return (
+    <span
+      className="voters"
+      aria-label={`${slots.length} ${slots.length === 1 ? 'vote' : 'votes'}`}
+    >
+      {slots.map((slot) => (
+        <i key={slot} style={{ background: playerColor(slot) }} />
+      ))}
+    </span>
+  );
+}
+
+/** A row of options the host chooses from and the table votes on. */
+function Chips({
+  label,
+  options,
+  chosen,
+  canChange,
+  busy,
+  onChange,
+  ballot,
+}: {
+  label: string;
+  options: { id: string; year: string; name: string; off?: boolean }[];
+  chosen: string | null;
+  canChange: boolean;
+  busy: boolean;
+  onChange: (id: string) => void;
+  ballot: Ballot;
+}) {
+  return (
+    <div className="scenario-chooser" role="group" aria-label={label}>
+      {options.map((option) => {
+        const on = option.id === chosen;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={on}
+            className={ballot.mine === option.id ? 'is-my-vote' : undefined}
+            disabled={
+              busy || option.off === true || (!canChange && !on && ballot.cast === undefined)
+            }
+            onClick={() => {
+              if (canChange) {
+                if (!on) onChange(option.id);
+              } else ballot.cast?.(ballot.mine === option.id ? null : option.id);
+            }}
+          >
+            {option.year !== '' && <span>{option.year}</span>}
+            <strong>{option.name}</strong>
+            <Voters slots={ballot.votes[option.id]} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * How the game starts: a free draft, or a moment in history. The host taps one; the rest of
+ * the table votes.
  */
 export function ScenarioChooser({
   mapId,
@@ -85,6 +171,7 @@ export function ScenarioChooser({
   canChange,
   busy,
   onChange,
+  ballot,
 }: {
   mapId: string;
   scenarioId: string | null;
@@ -93,31 +180,50 @@ export function ScenarioChooser({
   canChange: boolean;
   busy: boolean;
   onChange: (scenarioId: string | null) => void;
+  ballot: Ballot;
 }) {
-  const options = [
-    { id: null as string | null, year: '', name: 'Free draft', powers: Infinity },
-    ...scenariosFor(mapId),
-  ];
   return (
-    <div className="scenario-chooser" role="group" aria-label="How it starts">
-      {options.map((option) => {
-        const on = option.id === scenarioId;
-        return (
-          <button
-            key={option.id ?? 'free'}
-            type="button"
-            aria-pressed={on}
-            disabled={busy || (!canChange && !on) || option.powers < seats}
-            onClick={() => {
-              if (canChange && !on) onChange(option.id);
-            }}
-          >
-            {option.year !== '' && <span>{option.year}</span>}
-            <strong>{option.name}</strong>
-          </button>
-        );
-      })}
-    </div>
+    <Chips
+      label="How it starts"
+      options={[
+        { id: 'free', year: '', name: 'Free draft' },
+        ...scenariosFor(mapId).map((s) => ({ ...s, off: s.powers < seats })),
+      ]}
+      chosen={scenarioId ?? 'free'}
+      canChange={canChange}
+      busy={busy}
+      onChange={(id) => onChange(id === 'free' ? null : id)}
+      ballot={ballot}
+    />
+  );
+}
+
+/** Which catastrophe the map gets. The host taps one; the rest of the table votes. */
+export function CatastropheChooser({
+  mapId,
+  catastropheId,
+  canChange,
+  busy,
+  onChange,
+  ballot,
+}: {
+  mapId: string;
+  catastropheId: string | null;
+  canChange: boolean;
+  busy: boolean;
+  onChange: (catastropheId: string) => void;
+  ballot: Ballot;
+}) {
+  return (
+    <Chips
+      label="Catastrophe"
+      options={catastrophesFor(mapId)}
+      chosen={catastropheId}
+      canChange={canChange}
+      busy={busy}
+      onChange={onChange}
+      ballot={ballot}
+    />
   );
 }
 

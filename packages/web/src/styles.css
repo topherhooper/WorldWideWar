@@ -174,6 +174,49 @@
   background: #fff;
   transform: rotate(-1deg) scale(1.02);
 }
+/* Votes: a dot for each voter, in their colour, on the option they want. */
+.voters {
+  display: inline-flex;
+  gap: 0.2rem;
+  align-items: center;
+}
+.voters i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  animation: vote-drop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes vote-drop {
+  from {
+    transform: translateY(-0.6rem) scale(0.4);
+    opacity: 0;
+  }
+}
+.map-chooser button {
+  position: relative;
+}
+.map-chooser .voters {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.5rem;
+}
+.map-chooser .voters i {
+  width: 1rem;
+  height: 1rem;
+}
+.map-chooser button.is-my-vote,
+.scenario-chooser button.is-my-vote {
+  opacity: 1;
+  border-style: dashed;
+  border-color: var(--accent, #5e367c);
+}
+@media (prefers-reduced-motion: reduce) {
+  .voters i {
+    animation: none;
+  }
+}
 /* How it starts: a free draft, or a moment in history. */
 .scenario-chooser {
   display: flex;

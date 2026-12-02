@@ -7,7 +7,13 @@ import { DeleteGame } from '../game/DeleteGame.js';
 import { GameSetup } from '../game/GameSetup.js';
 import { LobbyInvite } from '../LobbyInvite.js';
 import { useMood } from '@www/site/scenes';
-import { MapChooser, ScenarioChooser, StartPicker } from '../game/StartPicker.js';
+import {
+  CatastropheChooser,
+  MapChooser,
+  ScenarioChooser,
+  StartPicker,
+  type Ballot,
+} from '../game/StartPicker.js';
 import { playerColor } from '../format.js';
 
 const TIER_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -37,6 +43,23 @@ export function Lobby({ view, onChanged }: Props) {
 
   // A war is fought under a heavy sky.
   useMood('storm');
+  // Everyone seated but the host votes on the map, the catastrophe and the start; the host's
+  // tap is the decision.
+  const ballot = (key: 'map' | 'catastrophe' | 'start'): Ballot => {
+    const votes: Record<string, number[]> = {};
+    view.votes.forEach((vote, slot) => {
+      const option = vote[key];
+      if (option !== undefined) (votes[option] ??= []).push(slot);
+    });
+    const voter = view.mySlot !== null && view.mySlot !== 0;
+    return {
+      votes,
+      mine: view.mySlot === null ? null : (view.votes[view.mySlot]?.[key] ?? null),
+      ...(voter
+        ? { cast: (option) => void run(() => api.voteLobby(view.id, { [key]: option })) }
+        : {}),
+    };
+  };
   const openSeats = view.seats.filter((s) => !s.taken).length;
   const isTiers = view.contest === 'tiers';
   const myListIn = view.mySlot !== null && view.lobbyListSlots.includes(view.mySlot);
@@ -63,6 +86,7 @@ export function Lobby({ view, onChanged }: Props) {
             canChange={view.mySlot === 0}
             busy={busy}
             onChange={(mapId) => void run(() => api.updateConfig(view.id, { mapId }))}
+            ballot={ballot('map')}
           />
           <ScenarioChooser
             mapId={view.mapId}
@@ -71,6 +95,7 @@ export function Lobby({ view, onChanged }: Props) {
             canChange={view.mySlot === 0}
             busy={busy}
             onChange={(scenario) => void run(() => api.updateConfig(view.id, { scenario }))}
+            ballot={ballot('start')}
           />
           {view.map.catastrophe !== undefined && (
             <aside className="catastrophe">
@@ -79,6 +104,14 @@ export function Lobby({ view, onChanged }: Props) {
               <p>{view.map.catastrophe.line}</p>
             </aside>
           )}
+          <CatastropheChooser
+            mapId={view.mapId}
+            catastropheId={view.map.catastrophe?.id ?? null}
+            canChange={view.mySlot === 0}
+            busy={busy}
+            onChange={(catastrophe) => void run(() => api.updateConfig(view.id, { catastrophe }))}
+            ballot={ballot('catastrophe')}
+          />
           <h3 className="start-title">
             {view.mySlot === null
               ? 'Where everyone wants to start'

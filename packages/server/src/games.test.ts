@@ -16,6 +16,7 @@ import {
   HttpError,
   type AuthedUser,
   pickStart,
+  voteLobby,
   getHistory,
 } from './games.js';
 
@@ -383,6 +384,44 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('games service', () => {
       const powers = view.map.scenario?.powers.map((p) => p.territory) ?? [];
       expect(view.state?.capital[0]).toBe(uk);
       for (const capital of view.state?.capital ?? []) expect(powers).toContain(capital);
+    });
+
+    it('takes votes on the map, the catastrophe and the start, and leaves the choice to the host', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
+      await joinGame(db, id, bob);
+      // A vote changes nothing but the tally.
+      const voted = await voteLobby(db, id, bob, { map: 'europe' });
+      expect(voted.mapId).toBe('us');
+      expect(voted.votes).toEqual([{}, { map: 'europe' }, {}]);
+      await voteLobby(db, id, bob, { catastrophe: 'dust-bowl', start: '1861' });
+      const tally = await voteLobby(db, id, alice, { start: 'free' });
+      expect(tally.votes).toEqual([
+        { start: 'free' },
+        { map: 'europe', catastrophe: 'dust-bowl', start: '1861' },
+        {},
+      ]);
+      // Only what exists, and only from a seat.
+      await expect(voteLobby(db, id, bob, { map: 'mars' })).rejects.toThrow(HttpError);
+      await expect(voteLobby(db, id, bob, { catastrophe: 'black-death' })).rejects.toThrow(
+        HttpError,
+      );
+      await expect(voteLobby(db, id, bob, { start: '1914' })).rejects.toThrow(HttpError);
+      await expect(voteLobby(db, id, carol, { map: 'europe' })).rejects.toThrow(HttpError);
+
+      // The host decides, and can choose the catastrophe outright.
+      const chosen = await updateConfig(db, id, alice, { catastrophe: 'dust-bowl' });
+      expect(chosen.map.catastrophe?.id).toBe('dust-bowl');
+      // It stays chosen when the table changes size.
+      const resized = await updateConfig(db, id, alice, { playerCount: 4 });
+      expect(resized.map.catastrophe?.id).toBe('dust-bowl');
+      await expect(updateConfig(db, id, alice, { catastrophe: 'black-death' })).rejects.toThrow(
+        /unknown catastrophe/,
+      );
+      // On another map the votes about the old one are gone; the vote for a map stays.
+      const moved = await updateConfig(db, id, alice, { mapId: 'europe' });
+      expect(moved.votes[1]).toEqual({ map: 'europe' });
+      expect(moved.votes[0]).toEqual({});
+      expect((await voteLobby(db, id, bob, { map: null })).votes[1]).toEqual({});
     });
 
     it('goes back to a free draft when the map changes or the host says so', async () => {

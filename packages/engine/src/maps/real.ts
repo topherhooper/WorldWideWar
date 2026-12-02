@@ -848,6 +848,19 @@ function spreadWaves(
   return waves.filter((wave) => wave.length > 0);
 }
 
+/** A catastrophe a map can be given, as the lobby lists it. */
+export interface CatastropheInfo {
+  id: string;
+  name: string;
+  year: string;
+  line: string;
+}
+
+/** The catastrophes of a map, any of which a game on it may draw or its host may choose. */
+export function catastrophesFor(mapId: string): CatastropheInfo[] {
+  return (CATASTROPHES[mapId] ?? []).map(({ id, name, year, line }) => ({ id, name, year, line }));
+}
+
 /**
  * A real map, ready for a lobby of `playerCount`. Its starts are a first guess, spread as far
  * apart as the map allows; `assignStarts` replaces them with what the players picked.
@@ -857,6 +870,7 @@ export function realMap(
   playerCount: number,
   seed: string,
   scenarioId?: string | null,
+  catastropheId?: string | null,
 ): GeneratedMap {
   const data = dataFor(mapId);
   if (data === null) throw new Error(`unknown map ${mapId}`);
@@ -894,7 +908,12 @@ export function realMap(
   }
   const adjacency = buildAdjacency(data.territories.length, edges);
   // Which catastrophe this game gets, by its seed: the lobby shows it before anyone picks.
-  const drawn = substream(seed, 'catastrophe').pick(CATASTROPHES[mapId] ?? []);
+  // Unless the host chose one.
+  const drawn =
+    catastropheId === undefined || catastropheId === null
+      ? substream(seed, 'catastrophe').pick(CATASTROPHES[mapId] ?? [])
+      : (CATASTROPHES[mapId] ?? []).find((c) => c.id === catastropheId);
+  if (drawn === undefined) throw new Error(`unknown catastrophe ${catastropheId}`);
   const idByName = new Map(data.territories.map((t, id) => [t.n, id]));
   const origins = drawn.origins.map((name) => {
     const id = idByName.get(name);

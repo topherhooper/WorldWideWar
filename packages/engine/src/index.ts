@@ -19,6 +19,7 @@ export { generateMap, MAX_PLAYERS, MIN_PLAYERS } from './mapgen/generate.js';
 export { WORLD_RADIUS } from './mapgen/points.js';
 export {
   assignStarts,
+  catastrophesFor,
   DEFAULT_MAP_ID,
   draftOrder,
   MAX_START_CHOICES,
@@ -28,6 +29,7 @@ export {
   realMap,
   realMapInfo,
   scenariosFor,
+  type CatastropheInfo,
   type RealMapInfo,
   type ScenarioInfo,
   type StartWish,
