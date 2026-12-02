@@ -15,6 +15,7 @@ import {
   updateConfig,
   HttpError,
   type AuthedUser,
+  pickStart,
 } from './games.js';
 
 const alice: AuthedUser = { uid: 'u-alice', name: 'Alice', email: 'alice@test.dev' };
@@ -256,6 +257,110 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('games service', () => {
       await expect(updateConfig(db, id, alice, { playerCount: 2 })).rejects.toThrow(HttpError);
       const view = await updateConfig(db, id, alice, { playerCount: 3 });
       expect(view.seats.map((s) => s.taken)).toEqual([true, true, true]);
+    });
+  });
+
+  describe('real maps', () => {
+    const named = (view: { map: { territories: { id: number; name: string }[] } }, name: string) =>
+      view.map.territories.find((t) => t.name === name)?.id as number;
+
+    it('a new game is on the United States, and the host can move it to another map', async () => {
+      const id = await createGame(db, alice, { presetId: 'pact' });
+      const view = await getView(db, id, alice);
+      expect(view.mapId).toBe('us');
+      expect(view.map.territories).toHaveLength(48);
+      expect(view.picks).toEqual([null, null, null, null]);
+
+      const europe = await updateConfig(db, id, alice, { mapId: 'europe' });
+      expect(europe.mapId).toBe('europe');
+      expect(europe.map.territories.some((t) => t.name === 'France')).toBe(true);
+      await expect(updateConfig(db, id, alice, { mapId: 'atlantis' })).rejects.toThrow(HttpError);
+    });
+
+    it('seats only as many as the map takes, and resizes the table when the map changes', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 2, turnMinutes: 60 });
+      await expect(updateConfig(db, id, alice, { playerCount: 9 })).rejects.toThrow(
+        /2 to 8 players/,
+      );
+      // Tennessee needs four at least: the table grows to fit.
+      const tn = await updateConfig(db, id, alice, { mapId: 'tennessee' });
+      expect(tn.playerCount).toBe(4);
+      expect(tn.map.playerCount).toBe(4);
+      expect(tn.map.territories).toHaveLength(95);
+    });
+
+    it('lets seated players pick where they start, first come and not next door', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
+      await joinGame(db, id, bob);
+      const lobby = await getView(db, id, alice);
+      const [tn, ky, ca] = ['Tennessee', 'Kentucky', 'California'].map((n) => named(lobby, n));
+
+      const picked = await pickStart(db, id, alice, { territory: tn as number });
+      expect(picked.picks).toEqual([tn, null, null]);
+      await expect(pickStart(db, id, bob, { territory: tn as number })).rejects.toThrow(
+        /already taken/,
+      );
+      await expect(pickStart(db, id, bob, { territory: ky as number })).rejects.toThrow(
+        /right next to Tennessee/,
+      );
+      await expect(pickStart(db, id, carol, { territory: ca as number })).rejects.toThrow(
+        HttpError,
+      ); // not seated
+      expect((await pickStart(db, id, bob, { territory: ca as number })).picks).toEqual([
+        tn,
+        ca,
+        null,
+      ]);
+      // A pick can be taken back, and changing the map throws them all away.
+      expect((await pickStart(db, id, bob, { territory: null })).picks).toEqual([tn, null, null]);
+      expect((await updateConfig(db, id, alice, { mapId: 'europe' })).picks).toEqual([
+        null,
+        null,
+        null,
+      ]);
+    });
+
+    it('starts everyone where they picked, and places the rest apart from them', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
+      await joinGame(db, id, bob);
+      const lobby = await getView(db, id, alice);
+      const tn = named(lobby, 'Tennessee');
+      const ca = named(lobby, 'California');
+      await pickStart(db, id, alice, { territory: tn });
+      await pickStart(db, id, bob, { territory: ca });
+
+      const view = await startGame(db, id, alice);
+      expect(view.status).toBe('active');
+      expect(view.picks).toEqual([]);
+      expect(view.map.starts[0]?.capital).toBe(tn);
+      expect(view.map.starts[1]?.capital).toBe(ca);
+      expect(view.state?.capital[0]).toBe(tn);
+      expect(view.state?.capital[1]).toBe(ca);
+      const third = view.map.starts[2]?.capital as number;
+      expect(view.map.adjacency[third]).not.toContain(tn);
+      expect(view.map.adjacency[third]).not.toContain(ca);
+    });
+
+    it('a full table waits for the last pick once anyone has picked, then begins', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 2, turnMinutes: 60 });
+      const lobby = await getView(db, id, alice);
+      await pickStart(db, id, alice, { territory: named(lobby, 'Tennessee') });
+      // Bob fills the table but has not picked: the game holds for him.
+      const seated = await joinGame(db, id, bob);
+      expect(seated.status).toBe('lobby');
+      const begun = await pickStart(db, id, bob, { territory: named(lobby, 'Maine') });
+      expect(begun.status).toBe('active');
+      expect(begun.state?.capital[1]).toBe(named(lobby, 'Maine'));
+    });
+
+    it('the host can still start a table that has not finished picking', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 2, turnMinutes: 60 });
+      const lobby = await getView(db, id, alice);
+      await pickStart(db, id, alice, { territory: named(lobby, 'Tennessee') });
+      await joinGame(db, id, bob);
+      const view = await startGame(db, id, alice);
+      expect(view.status).toBe('active');
+      expect(view.state?.capital[0]).toBe(named(lobby, 'Tennessee'));
     });
   });
 });

@@ -3,6 +3,7 @@ import { HIDDEN_ARMIES, waveCollapsingOn } from '@www/engine';
 import type { GameState, GeneratedMap, RuleConfig, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
+import { mapFrame, outlines } from './mapFrame.js';
 
 interface Props {
   map: GeneratedMap;
@@ -134,10 +135,12 @@ function doomedNow(map: GeneratedMap, state: GameState, rules: RuleConfig): Set<
 }
 
 export function MapView({ map, state, rules, mySlot, selected, mode, onTerritoryClick }: Props) {
-  const r = map.radius * 1.04;
-  const armyFont = map.radius * 0.05;
-  const nameFont = map.radius * 0.026;
-  const regionFont = map.radius * 0.03;
+  // A real map is not the round world these sizes were tuned for: see mapFrame.
+  const frame = useMemo(() => mapFrame(map), [map]);
+  const { unit, k, seam } = frame;
+  const armyFont = unit * 0.05;
+  const nameFont = unit * 0.026;
+  const regionFont = unit * 0.03;
   const targets = selected === null ? new Set<number>() : new Set(map.adjacency[selected]);
   const capitals = new Set(state.capital.filter((c): c is TerritoryId => c !== null));
   const borders = useMemo(() => regionBorders(map), [map]);
@@ -145,7 +148,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
   const anchors = useMemo(() => regionAnchors(map, state.collapsed), [map, state.collapsed]);
   const seaLanes = useMemo(() => map.edges.filter((e) => e.kind === 'sea'), [map]);
   const doomed = useMemo(() => doomedNow(map, state, rules), [map, state, rules]);
-  const hatchStep = map.radius * 0.018;
+  const hatchStep = unit * 0.018;
   const ports = useMemo(() => new Set(seaLanes.flatMap((e) => [e.a, e.b])), [seaLanes]);
   // Routes are drawn only for the selected port — always-on lanes crossing the
   // whole map read as noise, not adjacency.
@@ -155,212 +158,219 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
   const pickingSource = mode === 'move' && selected === null;
 
   return (
-    <svg
-      className="map"
-      viewBox={`${-r} ${-r} ${2 * r} ${2 * r}`}
-      role="img"
-      aria-label="world map"
-    >
-      <defs>
-        {/* The storm warning. A hatch rather than a fill, because fill is
+    <div className={frame.scroll}>
+      <svg className="map" viewBox={frame.viewBox} role="img" aria-label="world map">
+        <defs>
+          {/* The storm warning. A hatch rather than a fill, because fill is
             already spent on eight player colours plus neutral — laid over the
             territory, the owner still reads underneath it. */}
-        <pattern
-          id="storm-hatch"
-          patternUnits="userSpaceOnUse"
-          width={hatchStep}
-          height={hatchStep}
-          patternTransform="rotate(45)"
-        >
-          <rect width={hatchStep} height={hatchStep} fill={INK} fillOpacity={0.42} />
-          <line
-            x1={0}
-            y1={0}
-            x2={0}
-            y2={hatchStep}
-            stroke="#f2e4d8"
-            strokeOpacity={0.92}
-            strokeWidth={hatchStep * 0.3}
-          />
-        </pattern>
-      </defs>
-
-      {map.territories.map((t) => {
-        const owner = state.owner[t.id];
-        const collapsed = state.collapsed[t.id];
-        const fill = collapsed ? COLLAPSED : owner === null ? NEUTRAL : playerColor(owner);
-        const isSelected = selected === t.id;
-        const isTarget = targets.has(t.id) && !collapsed;
-        const isSource = pickingSource && owner === mySlot && !collapsed && state.armies[t.id] > 0;
-        // With a source picked, everything unreachable steps back so the
-        // legal destinations are the only bright things on the map.
-        const dimmed =
-          mode === 'move' && selected !== null && !isSelected && !isTarget && !collapsed;
-        return (
-          <polygon
-            key={t.id}
-            className={isTarget && !isSelected ? 'map-target' : undefined}
-            points={t.polygon.map(([x, y]) => `${x},${y}`).join(' ')}
-            fill={fill}
-            fillOpacity={
-              collapsed ? 0.9 : dimmed ? 0.3 : isTarget ? 1 : owner === mySlot ? 1 : 0.86
-            }
-            stroke={
-              isSelected || isTarget
-                ? '#ffffff'
-                : isSource
-                  ? '#ffd77a'
-                  : collapsed
-                    ? '#a9d0d8'
-                    : INK
-            }
-            strokeWidth={isSelected ? 5 : isTarget ? 4.5 : isSource ? 2.5 : 1}
-            strokeDasharray={isTarget && !isSelected ? '8 6' : undefined}
-            onClick={() => {
-              if (!collapsed) onTerritoryClick(t.id);
-            }}
-            style={{ cursor: collapsed ? 'default' : 'pointer' }}
+          <pattern
+            id="storm-hatch"
+            patternUnits="userSpaceOnUse"
+            width={hatchStep}
+            height={hatchStep}
+            patternTransform="rotate(45)"
           >
-            <title>
-              {t.name} — {map.regions[t.regionId]?.name ?? ''}
-            </title>
-          </polygon>
-        );
-      })}
+            <rect width={hatchStep} height={hatchStep} fill={INK} fillOpacity={0.42} />
+            <line
+              x1={0}
+              y1={0}
+              x2={0}
+              y2={hatchStep}
+              stroke="#f2e4d8"
+              strokeOpacity={0.92}
+              strokeWidth={hatchStep * 0.3}
+            />
+          </pattern>
+        </defs>
 
-      {/* Region seams: a wide dark base under a bright cream core — bold
+        {map.territories.map((t) => {
+          const owner = state.owner[t.id];
+          const collapsed = state.collapsed[t.id];
+          const fill = collapsed ? COLLAPSED : owner === null ? NEUTRAL : playerColor(owner);
+          const isSelected = selected === t.id;
+          const isTarget = targets.has(t.id) && !collapsed;
+          const isSource =
+            pickingSource && owner === mySlot && !collapsed && state.armies[t.id] > 0;
+          // With a source picked, everything unreachable steps back so the
+          // legal destinations are the only bright things on the map.
+          const dimmed =
+            mode === 'move' && selected !== null && !isSelected && !isTarget && !collapsed;
+          return (
+            // A place can be more than one piece (Michigan); every piece is the same place.
+            <g key={t.id}>
+              {outlines(t).map((points, piece) => (
+                <polygon
+                  key={piece}
+                  className={isTarget && !isSelected ? 'map-target' : undefined}
+                  points={points}
+                  fill={fill}
+                  fillOpacity={
+                    collapsed ? 0.9 : dimmed ? 0.3 : isTarget ? 1 : owner === mySlot ? 1 : 0.86
+                  }
+                  stroke={
+                    isSelected || isTarget
+                      ? '#ffffff'
+                      : isSource
+                        ? '#ffd77a'
+                        : collapsed
+                          ? '#a9d0d8'
+                          : INK
+                  }
+                  strokeWidth={(isSelected ? 5 : isTarget ? 4.5 : isSource ? 2.5 : 1) * k}
+                  strokeDasharray={isTarget && !isSelected ? `${8 * k} ${6 * k}` : undefined}
+                  onClick={() => {
+                    if (!collapsed) onTerritoryClick(t.id);
+                  }}
+                  style={{ cursor: collapsed ? 'default' : 'pointer' }}
+                >
+                  <title>
+                    {t.name} — {map.regions[t.regionId]?.name ?? ''}
+                  </title>
+                </polygon>
+              ))}
+            </g>
+          );
+        })}
+
+        {/* Region seams: a wide dark base under a bright cream core — bold
           enough to read as the map's first-order structure at a glance, over
           both bright ownership fills and the muted neutral tone. */}
-      {borders.map(([ax, ay, bx, by], i) => (
-        <g key={`b${i}`} pointerEvents="none">
-          <line
-            x1={ax}
-            y1={ay}
-            x2={bx}
-            y2={by}
-            stroke={INK}
-            strokeWidth={20}
-            strokeLinecap="round"
-          />
-          <line
-            x1={ax}
-            y1={ay}
-            x2={bx}
-            y2={by}
-            stroke="#e8e6df"
-            strokeOpacity={0.8}
-            strokeWidth={6}
-            strokeLinecap="round"
-          />
-        </g>
-      ))}
+        {borders.map(([ax, ay, bx, by], i) => (
+          <g key={`b${i}`} pointerEvents="none">
+            <line
+              x1={ax}
+              y1={ay}
+              x2={bx}
+              y2={by}
+              stroke={INK}
+              strokeWidth={20 * k * seam}
+              strokeLinecap="round"
+            />
+            <line
+              x1={ax}
+              y1={ay}
+              x2={bx}
+              y2={by}
+              stroke="#e8e6df"
+              strokeOpacity={0.8}
+              strokeWidth={6 * k * seam}
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
 
-      {/* Impassable ridges: shared borders the game graph does not cross. A
+        {/* Impassable ridges: shared borders the game graph does not cross. A
           beaded umber core over a dark base — clearly not the smooth light
           seam — says "terrain", not "boundary". Drawn after the seams so a
           border that is both reads as impassable first. */}
-      {walls.map(([ax, ay, bx, by], i) => (
-        <g key={`w${i}`} pointerEvents="none">
-          <line
-            x1={ax}
-            y1={ay}
-            x2={bx}
-            y2={by}
-            stroke={INK}
-            strokeWidth={10}
-            strokeLinecap="round"
-          />
-          <line
-            x1={ax}
-            y1={ay}
-            x2={bx}
-            y2={by}
-            stroke="#a07a4a"
+        {walls.map(([ax, ay, bx, by], i) => (
+          <g key={`w${i}`} pointerEvents="none">
+            <line
+              x1={ax}
+              y1={ay}
+              x2={bx}
+              y2={by}
+              stroke={INK}
+              strokeWidth={10 * k}
+              strokeLinecap="round"
+            />
+            <line
+              x1={ax}
+              y1={ay}
+              x2={bx}
+              y2={by}
+              stroke="#a07a4a"
+              strokeOpacity={0.85}
+              strokeWidth={3.5 * k}
+              strokeLinecap="round"
+              strokeDasharray={`${3 * k} ${7 * k}`}
+            />
+          </g>
+        ))}
+
+        {activeLanes.map((e, i) => (
+          <path
+            key={`s${i}`}
+            d={lanePath(map, e.a, e.b)}
+            fill="none"
+            stroke="#1f5f9e"
             strokeOpacity={0.85}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-            strokeDasharray="3 7"
-          />
-        </g>
-      ))}
-
-      {activeLanes.map((e, i) => (
-        <path
-          key={`s${i}`}
-          d={lanePath(map, e.a, e.b)}
-          fill="none"
-          stroke="#1f5f9e"
-          strokeOpacity={0.85}
-          strokeWidth={map.radius * 0.008}
-          strokeDasharray="16 12"
-          pointerEvents="none"
-        />
-      ))}
-
-      {/* Storm warning overlay: these tiles, and everything standing on them,
-          are gone when the orders being written now resolve. */}
-      {map.territories
-        .filter((t) => doomed.has(t.id))
-        .map((t) => (
-          <polygon
-            key={`d${t.id}`}
-            points={t.polygon.map(([x, y]) => `${x},${y}`).join(' ')}
-            fill="url(#storm-hatch)"
-            stroke="#ff6b3d"
-            strokeWidth={3}
-            strokeOpacity={0.9}
+            strokeWidth={unit * 0.008}
+            strokeDasharray={`${16 * k} ${12 * k}`}
             pointerEvents="none"
           />
         ))}
 
-      {map.territories.map((t) => {
-        if (state.collapsed[t.id]) return null;
-        const armies = state.armies[t.id];
-        const dimmed =
-          mode === 'move' && selected !== null && t.id !== selected && !targets.has(t.id);
-        return (
-          <g key={`l${t.id}`} pointerEvents="none" opacity={dimmed ? 0.35 : 1}>
-            <text
-              x={t.centroid[0]}
-              y={t.centroid[1] - map.radius * 0.034}
-              className="map-name"
-              fontSize={nameFont}
-              textAnchor="middle"
-            >
-              {t.name}
-            </text>
-            <text
-              x={t.centroid[0]}
-              y={t.centroid[1] + map.radius * 0.014}
-              className="map-label"
-              fontSize={armyFont}
-              textAnchor="middle"
-              dominantBaseline="central"
-            >
-              {capitals.has(t.id) ? '★' : ''}
-              {armies === HIDDEN_ARMIES ? '?' : armies}
-              {ports.has(t.id) ? '⚓' : ''}
-            </text>
-          </g>
-        );
-      })}
+        {/* Storm warning overlay: these tiles, and everything standing on them,
+          are gone when the orders being written now resolve. */}
+        {map.territories
+          .filter((t) => doomed.has(t.id))
+          .flatMap((t) =>
+            outlines(t).map((points, piece) => (
+              <polygon
+                key={`d${t.id}-${piece}`}
+                points={points}
+                fill="url(#storm-hatch)"
+                stroke="#ff6b3d"
+                strokeWidth={3 * k}
+                strokeOpacity={0.9}
+                pointerEvents="none"
+              />
+            )),
+          )}
 
-      {anchors.map((a) => {
-        const region = map.regions[a.id];
-        return (
-          <text
-            key={`r${a.id}`}
-            x={a.x}
-            y={a.y - map.radius * 0.075}
-            className="map-region-label"
-            fontSize={regionFont}
-            textAnchor="middle"
-            pointerEvents="none"
-          >
-            {region.name.replace(/^The /, '')} +{region.bonus}
-          </text>
-        );
-      })}
-    </svg>
+        {map.territories.map((t) => {
+          if (state.collapsed[t.id]) return null;
+          const armies = state.armies[t.id];
+          const dimmed =
+            mode === 'move' && selected !== null && t.id !== selected && !targets.has(t.id);
+          return (
+            <g key={`l${t.id}`} pointerEvents="none" opacity={dimmed ? 0.35 : 1}>
+              {!frame.tiny.has(t.id) && (
+                <text
+                  x={t.centroid[0]}
+                  y={t.centroid[1] - unit * 0.034}
+                  className="map-name"
+                  fontSize={nameFont}
+                  textAnchor="middle"
+                >
+                  {t.name}
+                </text>
+              )}
+              <text
+                x={t.centroid[0]}
+                y={t.centroid[1] + unit * 0.014}
+                className="map-label"
+                fontSize={armyFont}
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                {capitals.has(t.id) ? '★' : ''}
+                {armies === HIDDEN_ARMIES ? '?' : armies}
+                {ports.has(t.id) ? '⚓' : ''}
+              </text>
+            </g>
+          );
+        })}
+
+        {anchors.map((a) => {
+          const region = map.regions[a.id];
+          return (
+            <text
+              key={`r${a.id}`}
+              x={a.x}
+              y={a.y - unit * 0.075}
+              className="map-region-label"
+              fontSize={regionFont}
+              textAnchor="middle"
+              pointerEvents="none"
+            >
+              {region.name.replace(/^The /, '')} +{region.bonus}
+            </text>
+          );
+        })}
+      </svg>
+    </div>
   );
 }

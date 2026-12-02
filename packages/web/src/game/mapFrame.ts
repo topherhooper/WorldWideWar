@@ -1,0 +1,82 @@
+import type { GeneratedMap } from '@www/engine';
+
+/**
+ * How a map sits in its drawing. A made-up world is a circle and every size in the renderer
+ * was tuned for it. A real map is as wide and as tall as the place is, and its territories
+ * are whatever size they are: Tennessee is four and a half times wider than tall and has 95
+ * counties across it. So text and line weights are scaled to the size of a typical territory
+ * (`unit`, `k`), and a very wide map is drawn tall enough to read and scrolled sideways.
+ */
+export interface MapFrame {
+  viewBox: string;
+  /** What sizes are multiples of: the world radius, shrunk for small territories. */
+  unit: number;
+  /** Line weights are multiplied by this; 1 on a made-up world. */
+  k: number;
+  /** Too wide to fit a phone at a readable size: draw it tall and scroll it. */
+  wide: boolean;
+  /**
+   * The wrapper's class: a real map can be dragged sideways where the screen is too narrow
+   * to show it at a size a thumb can hit. Undefined on a made-up world, which always fits.
+   */
+  scroll: string | undefined;
+  /** How much heavier the seams between regions are drawn; 1 on a made-up world. */
+  seam: number;
+  /** Territories too small to carry their name: Rhode Island, Luxembourg. */
+  tiny: ReadonlySet<number>;
+}
+
+/** The side of a square as big as a typical territory on the made-up worlds. */
+const TUNED_FOR = 3200;
+
+function area(polygon: readonly [number, number][]): number {
+  let twice = 0;
+  for (let i = 0; i < polygon.length; i++) {
+    const [ax, ay] = polygon[i] as [number, number];
+    const [bx, by] = polygon[(i + 1) % polygon.length] as [number, number];
+    twice += ax * by - bx * ay;
+  }
+  return Math.abs(twice) / 2;
+}
+
+export function mapFrame(map: GeneratedMap): MapFrame {
+  if (map.box === undefined) {
+    const r = map.radius * 1.04;
+    return {
+      viewBox: `${-r} ${-r} ${2 * r} ${2 * r}`,
+      unit: map.radius,
+      k: 1,
+      wide: false,
+      scroll: undefined,
+      seam: 1,
+      tiny: new Set(),
+    };
+  }
+  const [x0, y0, x1, y1] = map.box;
+  const pad = Math.max(x1 - x0, y1 - y0) * 0.03;
+  const side = map.territories.map((t) => Math.sqrt(area(t.polygon)));
+  const sides = [...side].sort((a, b) => a - b);
+  const typical = sides[Math.floor(sides.length / 2)] ?? TUNED_FOR;
+  const k = Math.min(1, Math.max(0.18, typical / TUNED_FOR));
+  return {
+    viewBox: `${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`,
+    // A real map has more places in the same width than a made-up world, so its text is a
+    // bigger share of a territory than theirs: sized to be read, not to match.
+    unit: map.radius * k * 1.42,
+    k,
+    scroll: (x1 - x0) / (y1 - y0) > 2.2 ? 'map-scroll' : 'map-pan',
+    seam: 2.4,
+    tiny: new Set(
+      map.territories.filter((t) => (side[t.id] ?? 0) < typical * 0.55).map((t) => t.id),
+    ),
+    wide: (x1 - x0) / (y1 - y0) > 2.2,
+  };
+}
+
+/** A territory's outline and any other pieces of it, as SVG point lists. */
+export function outlines(t: {
+  polygon: readonly [number, number][];
+  more?: readonly (readonly [number, number][])[];
+}): string[] {
+  return [t.polygon, ...(t.more ?? [])].map((ring) => ring.map(([x, y]) => `${x},${y}`).join(' '));
+}

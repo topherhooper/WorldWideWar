@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { GameView, UpdateConfigRequest } from '@www/server/api-types';
-import { MAX_PLAYERS, MIN_PLAYERS, MAX_TURN_CAP, MIN_TURN_CAP, presetById } from '@www/engine';
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  MAX_TURN_CAP,
+  MIN_TURN_CAP,
+  presetById,
+  realMapInfo,
+} from '@www/engine';
 
 import { api, ApiError } from '../api.js';
 
@@ -70,6 +77,11 @@ export function GameSetup({ view, onChanged }: Props) {
     void apply({ turnCap });
   };
 
+  // A real map seats only so many.
+  const seatsOn = view.mapId != null ? realMapInfo(view.mapId) : null;
+  const minSeats = seatsOn?.minPlayers ?? MIN_PLAYERS;
+  const maxSeats = seatsOn?.maxPlayers ?? MAX_PLAYERS;
+
   return (
     <div className="game-setup">
       <h3>
@@ -85,13 +97,11 @@ export function GameSetup({ view, onChanged }: Props) {
               disabled={busy}
               onChange={(e) => void apply({ playerCount: Number(e.target.value) })}
             >
-              {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS).map(
-                (n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ),
-              )}
+              {Array.from({ length: maxSeats - minSeats + 1 }, (_, i) => i + minSeats).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
             </select>
           </label>
           <label>

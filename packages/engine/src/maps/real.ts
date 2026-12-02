@@ -9,7 +9,7 @@
  * 2026-12-02, over compensating weak starts with armies, and over leaving it to luck.
  *
  * The shapes come from public-domain boundary data, cut down and written into ./data by
- * tools/realmaps/build.mjs. Everything a game needs beyond the shapes is worked out here,
+ * scripts/realmaps.mjs. Everything a game needs beyond the shapes is worked out here,
  * from the graph alone, by the same rules the made-up maps use: region bonuses from size and
  * exposure, garrisons from how well connected a place is, and a storm that eats the map from
  * its edges toward its middle.
@@ -32,7 +32,7 @@ import europeJson from './data/europe.js';
 import tennesseeJson from './data/tennessee.js';
 import usJson from './data/us.js';
 
-/** One map as tools/realmaps/build.mjs writes it: short keys, flat coordinate lists. */
+/** One map as scripts/realmaps.mjs writes it: short keys, flat coordinate lists. */
 interface RealMapData {
   id: string;
   name: string;
