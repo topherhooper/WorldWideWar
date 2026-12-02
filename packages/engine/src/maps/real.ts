@@ -144,6 +144,96 @@ function graphCentre(adjacency: readonly number[][]): { centre: number; depth: n
 }
 
 /**
+ * Historical starts. A host can swap the free draft for one of these: every seat is then one
+ * of the moment's powers and starts where that power did, neighbours or not. Europe in 1914
+ * is the real thing, seven great powers for a map that seats seven. The other two are looser:
+ * the sections of the United States on the eve of its civil war, and Tennessee as its cities.
+ * A scenario seats at most as many players as it has powers; the earliest listed are used first.
+ */
+const SCENARIOS: Record<
+  string,
+  { id: string; name: string; year: string; line: string; powers: [string, string][] }[]
+> = {
+  us: [
+    {
+      id: '1861',
+      name: 'A House Divided',
+      year: '1861',
+      line: 'The sections of a country that had stopped agreeing with itself.',
+      powers: [
+        ['The Union', 'Pennsylvania'],
+        ['The Confederacy', 'Georgia'],
+        ['The Border States', 'Kentucky'],
+        ['Texas', 'Texas'],
+        ['California', 'California'],
+        ['The Old Northwest', 'Illinois'],
+        ['New England', 'Massachusetts'],
+        ['The Territories', 'Colorado'],
+      ],
+    },
+  ],
+  europe: [
+    {
+      id: '1914',
+      name: 'The Great Powers',
+      year: '1914',
+      line: 'Seven empires, a web of alliances, and one summer.',
+      powers: [
+        ['Britain', 'United Kingdom'],
+        ['Germany', 'Germany'],
+        ['France', 'France'],
+        ['Russia', 'Russia'],
+        ['Austria-Hungary', 'Austria'],
+        ['Italy', 'Italy'],
+        ['The Ottoman Empire', 'Turkey'],
+      ],
+    },
+  ],
+  tennessee: [
+    {
+      id: 'cities',
+      name: 'A State of Cities',
+      year: 'Today',
+      line: 'Every player is one of Tennessee’s cities, and the county it sits in.',
+      powers: [
+        ['Memphis', 'Shelby'],
+        ['Nashville', 'Davidson'],
+        ['Knoxville', 'Knox'],
+        ['Chattanooga', 'Hamilton'],
+        ['Clarksville', 'Montgomery'],
+        ['Jackson', 'Madison'],
+        ['Johnson City', 'Washington'],
+        ['Cookeville', 'Putnam'],
+        ['Murfreesboro', 'Rutherford'],
+        ['Kingsport', 'Sullivan'],
+        ['Columbia', 'Maury'],
+        ['Cleveland', 'Bradley'],
+      ],
+    },
+  ],
+};
+
+export interface ScenarioInfo {
+  id: string;
+  name: string;
+  year: string;
+  line: string;
+  /** How many seats it can take: one to a power. */
+  powers: number;
+}
+
+/** The historical starts a map offers, for the lobby to choose from. */
+export function scenariosFor(mapId: string): ScenarioInfo[] {
+  return (SCENARIOS[mapId] ?? []).map(({ id, name, year, line, powers }) => ({
+    id,
+    name,
+    year,
+    line,
+    powers: powers.length,
+  }));
+}
+
+/**
  * How many seats each place sends, where it is more than one. The United States is the
  * Electoral College as apportioned after the 2020 census (the lower 48 hold 528 of the 538).
  * Europe and Tennessee are by population, about one seat to two million people in Europe and
@@ -541,12 +631,25 @@ function spreadWaves(
  * A real map, ready for a lobby of `playerCount`. Its starts are a first guess, spread as far
  * apart as the map allows; `assignStarts` replaces them with what the players picked.
  */
-export function realMap(mapId: string, playerCount: number, seed: string): GeneratedMap {
+export function realMap(
+  mapId: string,
+  playerCount: number,
+  seed: string,
+  scenarioId?: string | null,
+): GeneratedMap {
   const data = dataFor(mapId);
   if (data === null) throw new Error(`unknown map ${mapId}`);
   const [min, max] = data.players;
   if (!Number.isInteger(playerCount) || playerCount < min || playerCount > max) {
     throw new Error(`${data.name} takes ${min} to ${max} players`);
+  }
+  const chosen =
+    scenarioId === undefined || scenarioId === null
+      ? null
+      : (SCENARIOS[mapId] ?? []).find((s) => s.id === scenarioId);
+  if (chosen === undefined) throw new Error(`unknown scenario ${scenarioId}`);
+  if (chosen !== null && playerCount > chosen.powers.length) {
+    throw new Error(`${chosen.name} has ${chosen.powers.length} powers, one to a player`);
   }
 
   const edges: MapEdge[] = data.edges.map(([a, b, sea]) => ({
@@ -626,10 +729,32 @@ export function realMap(mapId: string, playerCount: number, seed: string): Gener
     mapId,
     box: data.box,
     seats: data.territories.map((t) => SEATS[mapId]?.[t.n] ?? 1),
+    ...(chosen !== null
+      ? {
+          scenario: {
+            id: chosen.id,
+            name: chosen.name,
+            year: chosen.year,
+            line: chosen.line,
+            powers: chosen.powers.map(([name, place]) => {
+              const territory = idByName.get(place);
+              if (territory === undefined) {
+                throw new Error(`${name} starts in ${place}, which is not on the map`);
+              }
+              return { name, territory };
+            }),
+          },
+        }
+      : {}),
     cities,
     catastrophe: { id: drawn.id, name: drawn.name, year: drawn.year, line: drawn.line, origins },
   };
   return assignStarts(map, [], seed);
+}
+
+/** The power a territory is, in a historical start; null anywhere else. */
+export function powerAt(map: GeneratedMap, territory: TerritoryId): string | null {
+  return map.scenario?.powers.find((power) => power.territory === territory)?.name ?? null;
 }
 
 /**
@@ -644,11 +769,17 @@ export function pickProblem(
 ): string | null {
   const place = map.territories[territory];
   if (place === undefined) return 'that is not a place on this map';
+  // In a historical start the only places to start are where its powers did, and history put
+  // some of them next door to each other.
+  const scenario = map.scenario;
+  if (scenario !== undefined && !scenario.powers.some((p) => p.territory === territory)) {
+    return `${place.name} is not one of the powers of ${scenario.name}`;
+  }
   for (let other = 0; other < picks.length; other++) {
     const theirs = picks[other];
     if (other === slot || theirs === null || theirs === undefined) continue;
     if (theirs === territory) return `${place.name} is already taken`;
-    if ((map.adjacency[territory] ?? []).includes(theirs)) {
+    if (scenario === undefined && (map.adjacency[territory] ?? []).includes(theirs)) {
       return `${place.name} is right next to ${map.territories[theirs]?.name ?? 'another start'}`;
     }
   }
@@ -691,6 +822,15 @@ export function assignStarts(
   const order = substream(seed, 'real-map-starts').shuffle(
     Array.from({ length: count }, (_, id) => id),
   );
+  // In a historical start whoever is left takes the powers nobody chose, in their listed order.
+  if (map.scenario !== undefined) {
+    const free = map.scenario.powers
+      .map((power) => power.territory)
+      .filter((territory) => !capitals.includes(territory));
+    for (let slot = 0; slot < map.playerCount; slot++) {
+      if (capitals[slot] === null) capitals[slot] = free.shift() ?? null;
+    }
+  }
   for (let slot = 0; slot < map.playerCount; slot++) {
     if (capitals[slot] !== null) continue;
     const placed = capitals.filter((c): c is TerritoryId => c !== null);

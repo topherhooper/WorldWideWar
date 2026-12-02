@@ -364,6 +364,40 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('games service', () => {
       expect(view.map.adjacency[third]).not.toContain(ca);
     });
 
+    it('the host can start from a moment in history, where every seat is one of its powers', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
+      // The scenario belongs to its map.
+      await expect(updateConfig(db, id, alice, { scenario: '1914' })).rejects.toThrow(
+        /unknown scenario/,
+      );
+      const lobby = await updateConfig(db, id, alice, { mapId: 'europe', scenario: '1914' });
+      expect(lobby.map.scenario?.name).toBe('The Great Powers');
+      expect(lobby.map.scenario?.powers).toHaveLength(7);
+      const [uk, es] = ['United Kingdom', 'Spain'].map((n) => named(lobby, n)) as [number, number];
+      // Only a power can be asked for.
+      await expect(pickStart(db, id, alice, { territories: [es] })).rejects.toThrow(HttpError);
+      expect((await pickStart(db, id, alice, { territories: [uk] })).myChoices).toEqual([uk]);
+      await joinGame(db, id, bob);
+
+      const view = await startGame(db, id, alice);
+      const powers = view.map.scenario?.powers.map((p) => p.territory) ?? [];
+      expect(view.state?.capital[0]).toBe(uk);
+      for (const capital of view.state?.capital ?? []) expect(powers).toContain(capital);
+    });
+
+    it('goes back to a free draft when the map changes or the host says so', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
+      await updateConfig(db, id, alice, { mapId: 'europe', scenario: '1914' });
+      expect((await updateConfig(db, id, alice, { scenario: null })).map.scenario).toBeUndefined();
+      await updateConfig(db, id, alice, { scenario: '1914' });
+      expect((await updateConfig(db, id, alice, { mapId: 'us' })).map.scenario).toBeUndefined();
+      // A scenario cannot seat more players than it has powers.
+      await updateConfig(db, id, alice, { mapId: 'us', scenario: '1861', playerCount: 8 });
+      await expect(
+        updateConfig(db, id, alice, { mapId: 'europe', scenario: '1914', playerCount: 8 }),
+      ).rejects.toThrow(HttpError);
+    });
+
     it('a full table waits for the last pick once anyone has picked, then begins', async () => {
       const id = await createTestGame(db, alice, { playerCount: 2, turnMinutes: 60 });
       const lobby = await getView(db, id, alice);

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import type { GameView } from '@www/server/api-types';
-import { TIERS_LIST_SIZE, normalizeTiersList } from '@www/engine';
+import { TIERS_LIST_SIZE, normalizeTiersList, powerAt } from '@www/engine';
 
 import { api, ApiError } from '../api.js';
 import { DeleteGame } from '../game/DeleteGame.js';
 import { GameSetup } from '../game/GameSetup.js';
 import { LobbyInvite } from '../LobbyInvite.js';
 import { useMood } from '@www/site/scenes';
-import { MapChooser, StartPicker } from '../game/StartPicker.js';
+import { MapChooser, ScenarioChooser, StartPicker } from '../game/StartPicker.js';
 import { playerColor } from '../format.js';
 
 const TIER_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -64,6 +64,14 @@ export function Lobby({ view, onChanged }: Props) {
             busy={busy}
             onChange={(mapId) => void run(() => api.updateConfig(view.id, { mapId }))}
           />
+          <ScenarioChooser
+            mapId={view.mapId}
+            scenarioId={view.map.scenario?.id ?? null}
+            seats={view.playerCount}
+            canChange={view.mySlot === 0}
+            busy={busy}
+            onChange={(scenario) => void run(() => api.updateConfig(view.id, { scenario }))}
+          />
           {view.map.catastrophe !== undefined && (
             <aside className="catastrophe">
               <span>{view.map.catastrophe.year}</span>
@@ -75,8 +83,10 @@ export function Lobby({ view, onChanged }: Props) {
             {view.mySlot === null
               ? 'Where everyone wants to start'
               : view.myChoices.length === 0
-                ? 'Where do you want to start?'
-                : `Your start: ${view.map.territories[view.myChoices[0] as number]?.name ?? ''}`}
+                ? view.map.scenario !== undefined
+                  ? 'Who do you want to be?'
+                  : 'Where do you want to start?'
+                : `Your start: ${powerAt(view.map, view.myChoices[0] as number) ?? view.map.territories[view.myChoices[0] as number]?.name ?? ''}`}
           </h3>
           {/* Who is served first if two want the same place: the seats, in a row. */}
           <ol className="draft-order" aria-label="Who gets first pick if two want the same place">

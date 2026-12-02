@@ -209,6 +209,11 @@ export interface UpdateConfigRequest {
   playerCount?: number;
   /** Change the real map. The table is resized to fit it if it has to be. */
   mapId?: string;
+  /**
+   * Start from a moment in history (the engine's scenarios for the map), or null for a free
+   * draft. Changing the map goes back to a free draft unless one is named for the new map.
+   */
+  scenario?: string | null;
   turnMinutes?: number;
   turnCap?: number;
 }
