@@ -147,6 +147,14 @@ export interface PollMember {
   answers: Record<string, 'yes' | 'no'>;
 }
 
+/** Which game an invite or a poll is for: enough to name it and to find its lobby. */
+export interface GameRef {
+  id: string;
+  kind: 'war' | 'party' | 'cards';
+  mode: 'traitor' | 'together' | null;
+  presetId: string | null;
+}
+
 export interface PollDoc {
   title: string;
   createdBy: string;
@@ -159,6 +167,8 @@ export interface PollDoc {
   members: Record<string, PollMember>;
   /** Mirror of Object.keys(members), so "my polls" is one array-contains query. */
   memberUids: string[];
+  /** The game this poll is finding a time for. Absent on a poll that is not for one. */
+  game?: GameRef | null;
 }
 
 // A separate collection, not a fourth GameDoc kind. Members live in a map on the
@@ -174,6 +184,8 @@ export interface InviteGuest {
   addedAt: Timestamp;
   /** sha256 of the token the guest's browser holds; null until they answer from one. */
   tokenHash: string | null;
+  /** Others they are bringing. Absent means none. */
+  plus?: number;
 }
 
 export interface InviteDoc {
@@ -188,17 +200,20 @@ export interface InviteDoc {
   timeZone: string;
   where: string;
   note: string;
+  /**
+   * The flexible parts, all absent on an invite made before 2026-12-02: happening apart, a
+   * link for that, running over several days, and how much time it takes.
+   */
+  online?: boolean;
+  link?: string;
+  days?: number | null;
+  takes?: string;
   fromPollId: string | null;
   /**
    * The game this invite is for. Absent on every invite made before 2026-12-02 and on any
    * that is just a get-together. `game.id` is what a lobby looks its invite up by.
    */
-  game?: {
-    id: string;
-    kind: 'war' | 'party' | 'cards';
-    mode: 'traitor' | 'together' | null;
-    presetId: string | null;
-  } | null;
+  game?: GameRef | null;
   /** Keyed by uid for the host and anyone carried over from a poll, by `g-<random>` for a guest who answered from the link. */
   guests: Record<string, InviteGuest>;
   /** The uids among the guests, so "my invites" is one array-contains query. */

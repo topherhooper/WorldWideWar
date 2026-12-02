@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { HttpError, type AuthedUser } from './games.js';
+import { createGame, HttpError, type AuthedUser } from './games.js';
 import {
   cancelInvite,
   createInvite,
@@ -11,8 +11,8 @@ import {
   rsvpInvite,
 } from './invites.js';
 import { LogMailer } from './mailer.js';
-import { createPartyGame } from './party.js';
-import { answerPoll, createPoll, joinPoll, lockPoll } from './polls.js';
+import { createPartyGame, takePartySeat } from './party.js';
+import { answerPoll, createPoll, getPollView, joinPoll, lockPoll } from './polls.js';
 import { clearFirestore, emulatorDb } from './testing.js';
 
 const alice: AuthedUser = { uid: 'u-alice', name: 'Alice', email: 'alice@test.dev' };
@@ -302,30 +302,36 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
 
     it('says which game it is for, and the lobby can find it', async () => {
       const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'together' });
-      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: null });
+      expect(await inviteForGame(db, gameId)).toMatchObject({ inviteId: null });
 
       const { id } = await forGame(alice, gameId);
-      expect((await getInvitePublic(db, id)).game).toEqual({
+      const { game } = await getInvitePublic(db, id);
+      expect(game).toMatchObject({
         id: gameId,
         kind: 'party',
         mode: 'together',
         presetId: null,
+        name: 'Bedtime Mystery',
       });
-      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: id });
+      // Described for a guest: something to picture, something to bring, and how to play.
+      expect(game?.blurb).toContain('Sleeping Beauty');
+      expect(game?.bring).toContain('phone');
+      expect(game?.steps.length).toBeGreaterThan(2);
+      expect(await inviteForGame(db, gameId)).toMatchObject({ inviteId: id, pollId: null });
     });
 
     it('is only the host of the game who can make one, and the game has to exist', async () => {
       const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
       expect(await statusOf(forGame(bob, gameId))).toBe(403);
       expect(await statusOf(forGame(alice, 'no-such-game'))).toBe(404);
-      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: null });
+      expect(await inviteForGame(db, gameId)).toMatchObject({ inviteId: null });
     });
 
     it('stops showing in the lobby once it is cancelled', async () => {
       const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
       const { id } = await forGame(alice, gameId);
       await cancelInvite(db, id, alice);
-      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: null });
+      expect(await inviteForGame(db, gameId)).toMatchObject({ inviteId: null });
     });
 
     it('points someone who is coming at their seat in the confirmation mail', async () => {
@@ -339,8 +345,182 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
       expect(mailer.sent[1].text).not.toContain('https://play.test/g/');
     });
 
+    it('tells the lobby who has a seat: by account, by email, or by the name the host typed', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      const { id } = await forGame(alice, gameId);
+      await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
+      // Bob answers with a different name from his Google one, but the same email.
+      await rsvpInvite(db, mail(), id, { name: 'Bobby', email: 'BOB@test.dev', answer: 'yes' });
+      await rsvpInvite(db, mail(), id, { name: 'Eve', email: 'eve@friends.test', answer: 'yes' });
+
+      // The host has a seat from making the game; nobody else does yet.
+      expect((await inviteForGame(db, gameId)).seatedNames).toEqual(['Alice']);
+
+      await takePartySeat(db, gameId, bob, { dependents: [] });
+      // Dana has no account: the host seats her on the host's own phone.
+      await takePartySeat(db, gameId, alice, { dependents: [{ name: ' dana ', young: false }] });
+      expect((await inviteForGame(db, gameId)).seatedNames.sort()).toEqual([
+        'Alice',
+        'Bobby',
+        'Dana',
+      ]);
+    });
+
+    it('describes the game to the lobby whether or not anything has been sent', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      expect(await inviteForGame(db, gameId)).toMatchObject({
+        inviteId: null,
+        pollId: null,
+        seatedNames: [],
+        game: { id: gameId, name: 'Dinner Party Mystery' },
+      });
+      expect(await statusOf(inviteForGame(db, 'no-such-game'))).toBe(404);
+    });
+
+    it('a poll started for a game carries the game through to the invite', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      const candidates = [
+        { startsAt: iso(48 * HOUR), endsAt: iso(52 * HOUR) },
+        { startsAt: iso(72 * HOUR), endsAt: iso(76 * HOUR) },
+      ];
+      // Only the game's host can hang a poll on it.
+      expect(
+        await statusOf(createPoll(db, bob, { title: 'When?', candidates, forGameId: gameId })),
+      ).toBe(403);
+      const { id: pollId } = await createPoll(db, alice, {
+        title: 'Mystery dinner: when?',
+        candidates,
+        forGameId: gameId,
+      });
+      const poll = await getPollView(db, pollId, alice);
+      expect(poll.game).toMatchObject({ id: gameId, name: 'Dinner Party Mystery' });
+      expect(await inviteForGame(db, gameId)).toMatchObject({ inviteId: null, pollId });
+
+      await lockPoll(db, pollId, alice, { candidateId: poll.candidates[0].id });
+      // Locked, the poll is no longer what the lobby is waiting on,
+      expect(await inviteForGame(db, gameId)).toMatchObject({ inviteId: null, pollId: null });
+      // and the invite made from it is for the game without being told again.
+      const { id } = await createInvite(db, alice, { fromPollId: pollId });
+      expect((await getInvitePublic(db, id)).game).toMatchObject({ id: gameId });
+      expect(await inviteForGame(db, gameId)).toMatchObject({ inviteId: id });
+    });
+
+    it('puts how to play in the confirmation mail of someone who might come', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      const { id } = await forGame(alice, gameId);
+      const withPlay = { ...mail(), playUrl: 'https://play.test' };
+      await rsvpInvite(db, withPlay, id, { ...dana, answer: 'maybe' });
+      expect(mailer.sent[0].text).toContain('How to play Dinner Party Mystery:');
+      expect(mailer.sent[0].text).toMatch(/\n1\. When everyone is there/);
+      expect(mailer.sent[0].html).toContain('How to play Dinner Party Mystery');
+      await rsvpInvite(db, withPlay, id, { name: 'Eve', email: 'eve@friends.test', answer: 'no' });
+      expect(mailer.sent[1].text).not.toContain('How to play');
+    });
+
+    it('describes how the game is played, so an invitation can start out that shape', async () => {
+      const party = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      expect((await inviteForGame(db, party)).game.plan).toMatchObject({
+        online: false,
+        days: null,
+        hours: 3,
+        title: 'Mystery dinner',
+      });
+      const war = await createGame(db, alice, { presetId: 'pact' });
+      const plan = (await inviteForGame(db, war)).game.plan;
+      // A turn a day for ten turns: ten days, apart, a couple of minutes each.
+      expect(plan).toMatchObject({ online: true, days: 10, hours: null });
+      expect(plan.title).toBe('Alliances: a 10-day game');
+      const quick = await createGame(db, alice, { presetId: 'pact-blitz' });
+      expect((await inviteForGame(db, quick)).game.plan).toMatchObject({
+        online: true,
+        days: null,
+        hours: 8,
+      });
+    });
+
     it('leaves an ordinary invite with no game', async () => {
       expect((await getInvitePublic(db, await make())).game).toBeNull();
+    });
+  });
+
+  describe('a flexible invite', () => {
+    const base = {
+      title: 'Ten days of war',
+      startsAt: iso(48 * HOUR),
+      timeZone: 'America/Chicago',
+    };
+
+    it('can be online, over several days, and say how much time it takes', async () => {
+      const { id } = await createInvite(db, alice, {
+        ...base,
+        online: true,
+        link: 'https://meet.example.test/abc',
+        days: 10,
+        takes: 'A couple of minutes a day',
+        where: 'ignored when online',
+        endsAt: iso(50 * HOUR),
+      });
+      const page = await getInvitePublic(db, id);
+      expect(page).toMatchObject({
+        online: true,
+        link: 'https://meet.example.test/abc',
+        days: 10,
+        takes: 'A couple of minutes a day',
+        where: '',
+        endsAt: null,
+      });
+      await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
+      const text = mailer.sent[0].text;
+      expect(text).toContain('then for about 10 days');
+      expect(text).toContain('Where: Online');
+      expect(text).toContain('Link: https://meet.example.test/abc');
+      expect(text).toContain('Takes: A couple of minutes a day');
+    });
+
+    it('refuses a link that is not https, and a run that is not 2 to 60 days', async () => {
+      const bad = (extra: object) => statusOf(createInvite(db, alice, { ...base, ...extra }));
+      expect(await bad({ online: true, link: 'http://meet.example.test' })).toBe(400);
+      expect(await bad({ online: true, link: 'javascript:alert(1)' })).toBe(400);
+      expect(await bad({ days: 1 })).toBe(400);
+      expect(await bad({ days: 61 })).toBe(400);
+      expect(await bad({ days: 2.5 })).toBe(400);
+      // A link is only kept for something online.
+      const { id } = await createInvite(db, alice, {
+        ...base,
+        link: 'https://x.test',
+        where: 'Ours',
+      });
+      expect(await getInvitePublic(db, id)).toMatchObject({
+        online: false,
+        link: '',
+        where: 'Ours',
+      });
+    });
+
+    it('an ordinary invite reads as one sitting at a place', async () => {
+      expect(await getInvitePublic(db, await make())).toMatchObject({
+        online: false,
+        link: '',
+        days: null,
+        takes: '',
+      });
+    });
+
+    it('a guest can bring people, and the host sees how many', async () => {
+      const id = await make();
+      const first = await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes', plus: 2 });
+      expect(first.invite.coming).toEqual(['Alice', 'Dana']);
+      expect(first.invite.comingPlus).toEqual([0, 2]);
+      expect(first.invite.you).toMatchObject({ plus: 2 });
+      expect((await getInviteForHost(db, id, alice)).guests[1]).toMatchObject({
+        name: 'Dana',
+        plus: 2,
+      });
+      // Out of range is ignored, and changing to "no" brings nobody.
+      await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes', plus: 99, token: first.token });
+      expect((await getInvitePublic(db, id)).comingPlus).toEqual([0, 2]);
+      await rsvpInvite(db, mail(), id, { ...dana, answer: 'no', token: first.token });
+      expect((await getInviteForHost(db, id, alice)).guests[1]).toMatchObject({ plus: 0 });
     });
   });
 });

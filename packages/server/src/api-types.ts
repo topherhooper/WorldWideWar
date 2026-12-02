@@ -246,6 +246,8 @@ export interface PollView {
   lockedCandidateId: string | null;
   members: PollMemberView[]; // organizer first, then by joinedAt
   me: string; // caller's uid
+  /** The game this poll is finding a time for, when it was started from a lobby. */
+  game?: InviteGameView | null;
 }
 
 export interface PollPreview {
@@ -272,6 +274,8 @@ export interface CreatePollRequest {
   candidates: { startsAt: string; endsAt: string }[]; // ISO instants
   deadlineAt?: string | null; // ISO instant
   addUids?: string[]; // from past polls (Q12)
+  /** A game the caller hosts on Play: the poll, and the invite made from it, are for it. */
+  forGameId?: string;
 }
 export interface AnswerPollRequest {
   answers: Record<string, PollAnswer>;
@@ -300,11 +304,54 @@ export interface InviteGameView {
   mode: 'traitor' | 'together' | null;
   /** The war's mode; null for the other games. */
   presetId: string | null;
+  /** What it is called: "Dinner Party Mystery". */
+  name: string;
+  /** One sentence a guest who has never heard of it can picture. */
+  blurb: string;
+  /** What to bring or do beforehand. */
+  bring: string;
+  /** How to play, from a guest's side, in order. */
+  steps: string[];
+  /** How this game is actually played, so an invitation for it starts out the right shape. */
+  plan: GamePlan;
 }
 
-/** Which invite, if any, a game's lobby should show. */
+/**
+ * The shape of a get-together for one game: a dinner at somebody's house, or ten days of
+ * two-minute turns from wherever everyone is. The new-invite form starts from it; the host
+ * can change all of it.
+ */
+export interface GamePlan {
+  /** Played apart, each on their own phone. */
+  online: boolean;
+  /** Runs over this many days; null for something that happens in one sitting. */
+  days: number | null;
+  /** How long one sitting lasts, for a suggested end; null when it runs over days. */
+  hours: number | null;
+  /** A sensible time to start, "HH:MM". */
+  startTime: string;
+  /** How much of anyone's time it takes, in a few words. */
+  takes: string;
+  /** A title worth sending. */
+  title: string;
+  /** Lines a host might want in the note, to add with a tap. */
+  noteIdeas: string[];
+}
+
+/** What a game's lobby shows about getting people there. */
 export interface GameInviteView {
+  /** The newest open invite for the game, if there is one. */
   inviteId: string | null;
+  /** A poll still finding a time for the game, if there is one. */
+  pollId: string | null;
+  /** The game, described for a guest. */
+  game: InviteGameView;
+  /**
+   * The names on the invite, exactly as the public invite lists them, of everyone who already
+   * has a seat. Matched on the server by account, then email, then name, so a lobby never
+   * needs a guest's contact details to know.
+   */
+  seatedNames: string[];
 }
 
 /** What anyone with the link sees. Names of who is coming, never contact details. */
@@ -319,10 +366,20 @@ export interface InvitePublicView {
   note: string;
   coming: string[];
   maybe: string[];
+  /** How many extra people each of `coming` is bringing, in the same order. */
+  comingPlus?: number[];
+  /** Happens apart, each from wherever they are; `where` is then empty. */
+  online?: boolean;
+  /** A call or a page to open when it is online. Empty when there is none. */
+  link?: string;
+  /** Runs over this many days from `startsAt`; null or absent for one sitting. */
+  days?: number | null;
+  /** How much of a guest's time it takes, in the host's words. Empty when not said. */
+  takes?: string;
   /** Absent or null on an invite that is not for a game. */
   game?: InviteGameView | null;
   /** This browser's own answer, when it sent the token it was given for it. */
-  you: { name: string; email: string; answer: InviteAnswer } | null;
+  you: { name: string; email: string; answer: InviteAnswer; plus?: number } | null;
 }
 
 /** What only the signed-in host sees: everyone, with the contact details they left. */
@@ -330,7 +387,7 @@ export interface InviteHostView {
   id: string;
   /** The poll this grew out of, if it did. */
   fromPollId: string | null;
-  guests: { name: string; email: string | null; answer: InviteAnswer | null }[];
+  guests: { name: string; email: string | null; answer: InviteAnswer | null; plus?: number }[];
 }
 
 export interface InviteSummaryView {
@@ -357,6 +414,14 @@ export interface CreateInviteRequest {
   fromPollId?: string;
   /** A game the caller hosts on Play: the invitation says what is being played. */
   forGameId?: string;
+  /** Apart, each from wherever they are. `where` is ignored. */
+  online?: boolean;
+  /** With `online`: an https link to a call or a page. */
+  link?: string;
+  /** Runs over this many days (2 to 60) from the start; `endsAt` is ignored. */
+  days?: number;
+  /** How much of a guest's time it takes, in a few words. */
+  takes?: string;
 }
 
 /** No account: a name, an email, an answer. */
@@ -366,6 +431,8 @@ export interface RsvpInviteRequest {
   answer: InviteAnswer;
   /** The token from this browser's earlier answer, so it changes that one. */
   token?: string;
+  /** How many others they are bringing, 0 to 8. */
+  plus?: number;
 }
 export interface RsvpInviteResponse {
   /** Keep it; send it back to change the answer or to be shown it again. */

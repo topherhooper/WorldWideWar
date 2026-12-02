@@ -6,6 +6,7 @@ import { api, ApiError } from '../api.js';
 import { formatRemaining } from '@www/site/time';
 import { useNow } from '@www/site/time';
 import { Person } from '../bits.js';
+import { describeGame, lobbyUrl } from '../invites/game.js';
 import { Board, colourOf, layout } from './Board.js';
 import { formatRange } from './times.js';
 
@@ -131,6 +132,13 @@ export function PollPage({ initial }: { initial: PollView }) {
             <> · answer within {formatRemaining(view.deadlineAt, now)}</>
           )}
         </p>
+        {view.game != null && (
+          <p className="poll-game">
+            <span>For</span> <strong>{describeGame(view.game).name}</strong>
+            {describeGame(view.game).blurb !== '' && <> · {describeGame(view.game).blurb}</>}{' '}
+            {isOrganizer && <a href={lobbyUrl(view.game)}>Open the lobby</a>}
+          </p>
+        )}
         {view.status === 'locked' && isOrganizer && (
           <p>
             <Link to={`/invite?poll=${view.id}`}>

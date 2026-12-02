@@ -5,6 +5,7 @@ import { presetById } from '@www/engine';
 
 import { api, ApiError } from '../api.js';
 import { formatRemaining } from '../format.js';
+import { moodOf, Scene, sceneFor, useMood } from '@www/site/scenes';
 import { modes, type Mode } from './modes.js';
 import { useNow } from '@www/site/time';
 
@@ -63,6 +64,13 @@ function GameRow({ g, now }: { g: GameSummaryView; now: number }) {
   );
 }
 
+/** The scene a mode is drawn with: the game's own. */
+const sceneOf = (mode: Mode) =>
+  sceneFor({
+    kind: mode.request.kind ?? 'war',
+    mode: mode.request.kind === 'party' ? (mode.request.mode ?? null) : null,
+  });
+
 const MODES = modes();
 const GROUPS = [...new Set(MODES.map((m) => m.group))];
 
@@ -83,6 +91,9 @@ function ModeAbout({
 }) {
   return (
     <section className="panel mode-about" aria-labelledby="mode-about-name">
+      <div className="scene-head">
+        <Scene name={sceneOf(mode)} />
+      </div>
       <button type="button" className="link" onClick={onBack}>
         ‹ All games
       </button>
@@ -139,6 +150,8 @@ export function Home() {
   const going = (gamesList ?? []).filter((g) => g.status !== 'finished').sort(byUrgency);
   const finished = (gamesList ?? []).filter((g) => g.status === 'finished').sort(byUrgency);
   const about = MODES.find((m) => m.id === picked) ?? null;
+  // Reading about a game puts the page in that game's weather.
+  useMood(about !== null ? moodOf(sceneOf(about)) : 'day');
 
   return (
     <main>

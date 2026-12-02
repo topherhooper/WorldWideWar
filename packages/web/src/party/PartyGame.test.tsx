@@ -16,7 +16,21 @@ import type { PartyGameView } from '@www/server/api-types';
 vi.mock('../api.js', () => ({
   api: {
     deleteGame: vi.fn().mockResolvedValue({ ok: true }),
-    gameInvite: vi.fn().mockResolvedValue({ inviteId: null }),
+    gameInvite: vi.fn().mockResolvedValue({
+      inviteId: null,
+      pollId: null,
+      seatedNames: [],
+      game: {
+        id: 'p1',
+        kind: 'party',
+        mode: 'traitor',
+        presetId: null,
+        name: '',
+        blurb: '',
+        bring: '',
+        steps: [],
+      },
+    }),
     invitePublic: vi.fn(),
     inviteHost: vi.fn(),
     partyAct: vi.fn(),

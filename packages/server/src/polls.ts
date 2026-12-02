@@ -11,6 +11,7 @@ import type {
   PollSummaryView,
   PollView,
 } from './api-types.js';
+import { describeGame, hostedGame } from './game-blurbs.js';
 import { HttpError, type AuthedUser } from './games.js';
 import { polls, usersCol, type PollDoc, type PollMember } from './store.js';
 
@@ -127,6 +128,12 @@ export async function createPoll(
     });
   }
 
+  // Checked before anything is written, so only a game's host can hang a poll on it.
+  const game =
+    typeof req.forGameId === 'string' && req.forGameId !== ''
+      ? await hostedGame(db, req.forGameId, user)
+      : null;
+
   const doc: PollDoc = {
     title,
     createdBy: user.uid,
@@ -142,6 +149,7 @@ export async function createPoll(
     lockedCandidateId: null,
     members,
     memberUids: Object.keys(members),
+    ...(game !== null ? { game } : {}),
   };
   const ref = polls(db).doc();
   await ref.set(doc);
@@ -175,6 +183,7 @@ function toView(pollId: string, poll: PollDoc, viewerUid: string): PollView {
     lockedCandidateId: poll.lockedCandidateId ?? null,
     members,
     me: viewerUid,
+    game: poll.game != null ? describeGame(poll.game) : null,
   };
 }
 

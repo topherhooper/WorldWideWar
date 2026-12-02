@@ -42,14 +42,59 @@ body {
 
 /* The backdrop: sky, with the hills and the flower bed pinned to the bottom of the window.
    A fixed layer of its own, not background-attachment, which phones ignore. */
-body::before {
+body::before,
+body::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
-  background:
-    url('./assets/garden-ground.svg') center bottom / max(1100px, 100vw) auto no-repeat,
-    linear-gradient(#6fbfd0, #b9e2e0 55%, #fdf2d2);
+  pointer-events: none;
+}
+body::before {
+  background: var(--sky);
+  transition: opacity 0.4s;
+}
+/* The ground is its own layer so the weather can dim it without touching the sky. */
+body::after {
+  background: url('./assets/garden-ground.svg') center bottom / max(1100px, 100vw) auto no-repeat;
+  filter: var(--ground);
+}
+
+/* The weather. The garden is not always sunshine and blue skies: a page sets a mood (see
+   scenes.tsx, useMood) and the sky, the flower bed and anything written straight on the sky
+   follow it. Panels stay paper in every weather. */
+:root {
+  --sky: linear-gradient(#6fbfd0, #b9e2e0 55%, #fdf2d2);
+  --ground: none;
+  --on-sky: var(--text);
+}
+html[data-mood='night'] {
+  --sky:
+    radial-gradient(1.5px 1.5px at 8% 12%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 22% 30%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 37% 9%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 54% 22%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 68% 7%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 81% 27%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 93% 14%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 46% 40%, #fff 99%, transparent),
+    radial-gradient(60vmax 40vmax at 82% 6%, rgba(255, 207, 92, 0.16), transparent 70%),
+    linear-gradient(#12143a, #2a2356 55%, #5e367c);
+  --ground: brightness(0.45) saturate(0.7) hue-rotate(-10deg);
+  --on-sky: #fff;
+}
+html[data-mood='dusk'] {
+  --sky: linear-gradient(#4b2a66, #c2437a 42%, #f2a65a 78%, #ffd98a);
+  --ground: brightness(0.72) saturate(1.05) sepia(0.2);
+  --on-sky: #fff;
+}
+html[data-mood='storm'] {
+  --sky:
+    radial-gradient(70vmax 30vmax at 20% 0%, rgba(20, 40, 52, 0.55), transparent 70%),
+    radial-gradient(60vmax 26vmax at 85% 4%, rgba(20, 40, 52, 0.45), transparent 70%),
+    linear-gradient(#27505e, #5b97a3 55%, #cfe9e6);
+  --ground: brightness(0.78) saturate(0.8);
+  --on-sky: #fff;
 }
 
 h1,
@@ -125,7 +170,7 @@ select {
   font-size: clamp(1.5rem, 4vw, 2.1rem);
   letter-spacing: -0.035em;
   line-height: 1;
-  color: var(--text);
+  color: var(--on-sky);
   text-decoration: none;
 }
 /* The site's mark, the family iris, ahead of the name. */
@@ -134,6 +179,111 @@ select {
   width: 1.25em;
   height: 1.25em;
   background: url('./assets/iris.svg') center / contain no-repeat;
+}
+
+/* ── drawn scenes ── */
+.scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scene-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: scene-flicker 1.6s ease-in-out infinite alternate;
+}
+.scene-star {
+  animation: scene-twinkle 2.6s ease-in-out infinite;
+}
+.scene-window {
+  animation: scene-twinkle 5s ease-in-out infinite;
+}
+.scene-march {
+  animation: scene-march 1.2s linear infinite;
+}
+.scene-bob {
+  animation: scene-bob 3.2s ease-in-out infinite alternate;
+}
+.scene-sway,
+.scene-hand {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: scene-sway 4s ease-in-out infinite alternate;
+}
+@keyframes scene-flicker {
+  from {
+    transform: scale(1, 1) rotate(-3deg);
+  }
+  to {
+    transform: scale(0.88, 1.12) rotate(4deg);
+  }
+}
+@keyframes scene-twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes scene-march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes scene-bob {
+  to {
+    translate: 0 -5px;
+  }
+}
+@keyframes scene-sway {
+  from {
+    rotate: -2deg;
+  }
+  to {
+    rotate: 2deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene * {
+    animation: none !important;
+  }
+}
+/* A scene brings its own colours to whatever it heads. */
+.tone-dinner {
+  --tone: #3a2350;
+  --tone-ink: #ffcf5c;
+  --tone-soft: #f6ecd6;
+}
+.tone-bedtime {
+  --tone: #2b2e66;
+  --tone-ink: #ffe9a8;
+  --tone-soft: #e6e7f7;
+}
+.tone-cards {
+  --tone: #2f6b3a;
+  --tone-ink: #fff;
+  --tone-soft: #e2efd9;
+}
+.tone-map {
+  --tone: #1f6f7c;
+  --tone-ink: #ffe1c4;
+  --tone-soft: #dcf0f2;
+}
+.tone-house {
+  --tone: #5e367c;
+  --tone-ink: #fff;
+  --tone-soft: #eadff5;
+}
+.tone-apart {
+  --tone: #1f6f8b;
+  --tone-ink: #fff;
+  --tone-soft: #dcf0f2;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .topbar-user {

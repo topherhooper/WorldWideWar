@@ -74,15 +74,26 @@ button.primary:hover {
   background: #4b2a66;
 }
 
-/* What will be played, on an invite made from a game's lobby: a ticket inside the card. */
+/* The scene that heads an invitation, bleeding to the card's edges, with a scalloped hem. */
+.invite-scene {
+  /* The scenes are drawn 16 by 7; the box keeps that so nothing is cropped. */
+  aspect-ratio: 16 / 7;
+  margin: -1.75rem -1.5rem 1.1rem;
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  background: var(--tone);
+  -webkit-mask: radial-gradient(0.7rem at 50% 100%, transparent 98%, #000) 50% 0 / 1.4rem 100%;
+  mask: radial-gradient(0.7rem at 50% 100%, transparent 98%, #000) 50% 0 / 1.4rem 100%;
+}
+/* What will be played: a ticket in the scene's own colours, torn along the top. */
 .invite-game {
   margin: 1rem 0;
-  padding: 0.9rem 1rem 1rem;
-  border-radius: 14px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  padding: 1rem 1rem 1.05rem;
+  border-radius: 4px 4px 14px 14px;
+  background: var(--tone);
+  color: #fff;
   text-align: left;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18);
+  border-top: 3px dashed var(--panel);
 }
 .invite-game-tag {
   display: block;
@@ -90,23 +101,44 @@ button.primary:hover {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.8;
+  color: var(--tone-ink);
 }
 .invite-game strong {
   display: block;
   font-family: var(--font-display);
-  font-size: 1.45rem;
+  font-size: 1.6rem;
   line-height: 1.1;
   margin: 0.15rem 0 0.35rem;
+  color: var(--tone-ink);
 }
 .invite-game p {
   margin: 0;
 }
 .invite-game .invite-game-bring {
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px dashed rgba(255, 255, 255, 0.4);
+  display: inline-block;
+  margin-top: 0.6rem;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  background: var(--tone-ink);
+  color: var(--tone);
   font-weight: 700;
+}
+/* On a poll that is finding a time for a game: which game. */
+.poll-game {
+  padding: 0.55rem 0.8rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.poll-game span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.poll-game a {
+  font-weight: 700;
+  white-space: nowrap;
 }
 /* How to play, under an invitation for a game: numbered, a line or two each. */
 .game-steps {
@@ -440,6 +472,284 @@ button.primary:hover {
   line-height: 1.1;
 }
 .home-group h2,
+/* ── the invitation builder: the shape of the get-together, picked by tapping pictures ── */
+.builder-page {
+  display: grid;
+  gap: 0 1.5rem;
+  align-items: start;
+}
+@media (min-width: 60rem) {
+  .builder-page {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+  }
+  /* The invitation stays in view while the form scrolls: it is what is being made. */
+  .builder-preview {
+    position: sticky;
+    top: 1rem;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+.builder h3 {
+  margin: 1.4rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+.pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+.pick button {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  opacity: 0.72;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.pick button .scene,
+.pick-art {
+  height: 5.2rem;
+}
+.pick button strong {
+  padding: 0.5rem 0.6rem 0.6rem;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+.pick button:hover {
+  opacity: 1;
+  background: #fff;
+}
+.pick button[aria-pressed='true'] {
+  opacity: 1;
+  border-color: #ffcf5c;
+  transform: rotate(-1.2deg) scale(1.02);
+}
+.pick button[aria-pressed='true']:last-child {
+  transform: rotate(1.2deg) scale(1.02);
+}
+/* One time: a single leaf on a sunset. Over several days: a string of flags on a morning. */
+.pick-art {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#c2437a, #f2a65a);
+}
+.pick button:last-child .pick-art {
+  background: linear-gradient(#6fbfd0, #fdf2d2);
+}
+.pick-leaf {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 3rem;
+  border-radius: 0.5rem;
+  border-top: 0.7rem solid var(--accent);
+  background: #fff;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  transform: rotate(4deg);
+  box-shadow: var(--shadow);
+}
+.pick-run {
+  display: flex;
+  gap: 3px;
+}
+.pick-run i {
+  width: 0.85rem;
+  height: 2.4rem;
+  border-radius: 3px;
+  background: #fff;
+  border-top: 0.6rem solid #e8662c;
+}
+.pick-run i:nth-child(2) {
+  border-top-color: #e3b93a;
+}
+.pick-run i:nth-child(3) {
+  border-top-color: #6cc3cf;
+}
+.pick-run i:nth-child(4) {
+  border-top-color: #c2437a;
+}
+.pick-run i:nth-child(5) {
+  border-top-color: #9cc77e;
+}
+.pick-run i:nth-child(6) {
+  border-top-color: #b79be0;
+}
+.pick-run i:nth-child(7) {
+  border-top-color: #f2a0a0;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  font-weight: 700;
+}
+.stepper button {
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.stepper strong {
+  min-width: 3.2rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+.note-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 1rem;
+}
+.note-ideas button {
+  border-radius: 999px;
+  border-style: dashed;
+  background: none;
+  font-weight: 400;
+  font-size: 0.92rem;
+}
+.note-ideas button[aria-pressed='true'] {
+  border-style: solid;
+  border-color: transparent;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 700;
+}
+
+/* ── the invitation's flexible parts ── */
+/* A run of days: a tile each, the first inked in. */
+.invite-run {
+  margin: 0.2rem 0 1rem;
+}
+.invite-run ol {
+  list-style: none;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  /* A week to a row, like the calendar it stands for. */
+  display: grid;
+  grid-template-columns: repeat(7, 1.75rem);
+  justify-content: center;
+  gap: 3px;
+}
+.invite-run li {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2rem;
+  border-radius: 5px;
+  border-top: 6px solid var(--flag);
+  background: color-mix(in srgb, var(--flag) 22%, #fff);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.invite-run li.is-first {
+  background: var(--tone, var(--accent));
+  border-top-color: var(--tone-ink, #ffcf5c);
+  color: #fff;
+  transform: scale(1.18) rotate(-4deg);
+}
+.invite-run li.is-more {
+  border-top-color: transparent;
+  background: none;
+}
+.invite-run p {
+  margin: 0;
+  color: var(--muted);
+}
+.invite-run p strong {
+  color: var(--text);
+}
+.invite-link {
+  display: inline-block;
+  padding: 0.5rem 1.2rem;
+  border-radius: 999px;
+  background: var(--tone-soft, #bfe3ea);
+  color: var(--tone, var(--text));
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Saying yes sets something off: a ring of petals in the garden's colours. */
+.invite-said {
+  position: relative;
+}
+.invite-said.is-yes {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--ok);
+}
+.burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.burst i {
+  position: absolute;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin: -0.275rem;
+  border-radius: 50% 50% 50% 0;
+  background: #e8662c;
+  rotate: var(--a);
+  animation: burst 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.burst i:nth-child(3n) {
+  background: #ffcf5c;
+}
+.burst i:nth-child(3n + 1) {
+  background: #c2437a;
+}
+.burst i:nth-child(4n) {
+  background: #6cc3cf;
+}
+@keyframes burst {
+  from {
+    translate: 0 0;
+    opacity: 1;
+    scale: 0.4;
+  }
+  to {
+    translate: calc(cos(var(--a)) * 5rem) calc(sin(var(--a)) * 3.2rem);
+    opacity: 0;
+    scale: 1.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    display: none;
+  }
+}
+.invite-contact .stepper {
+  justify-content: center;
+  margin: 0.2rem 0;
+}
+.plus-badge {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #fff1c9;
+  font-size: 0.85rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
 .preview-label {
   margin: 1.25rem 0 0.5rem;
   font-size: 1.3rem;
@@ -577,6 +887,7 @@ button.primary:hover {
   font-family: var(--font-display);
   font-weight: 700;
   text-align: center;
+  color: var(--on-sky);
 }
 .invite-preview {
   pointer-events: none;

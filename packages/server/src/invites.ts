@@ -11,14 +11,12 @@ import type {
   RsvpInviteRequest,
   RsvpInviteResponse,
 } from './api-types.js';
+import { describeGame, gameRef, hostedGame } from './game-blurbs.js';
 import { HttpError, type AuthedUser } from './games.js';
 import type { Mailer } from './mailer.js';
 import {
   games,
   invites,
-  isPartyDoc,
-  isSacreDoc,
-  parseParty,
   polls,
   usersCol,
   type GameDoc,
@@ -40,6 +38,10 @@ const MAX_WHERE = 200;
 const MAX_NOTE = 1000;
 const MAX_NAME = 60;
 const MAX_EMAIL = 200;
+const MAX_LINK = 300;
+const MAX_TAKES = 80;
+const MAX_DAYS = 60;
+const MAX_PLUS = 8;
 const MAX_SPAN_MS = 24 * 60 * 60 * 1000;
 const MAX_LISTED = 50;
 const ANSWERS: readonly InviteAnswer[] = ['yes', 'maybe', 'no'];
@@ -53,33 +55,6 @@ export interface InviteMail {
   playUrl?: string;
 }
 
-/** What each game is called in an invitation. The web apps keep their own, fuller copies. */
-export function gameName(game: NonNullable<InviteDoc['game']>): string {
-  if (game.kind === 'party') {
-    return game.mode === 'together' ? 'Bedtime Mystery' : 'Dinner Party Mystery';
-  }
-  return game.kind === 'cards' ? 'S.A.C.R.E. Bleu!' : 'a map game';
-}
-
-/** The game a host may attach to an invite: one that exists and that they made. */
-async function hostedGame(
-  db: Firestore,
-  gameId: string,
-  user: AuthedUser,
-): Promise<NonNullable<InviteDoc['game']>> {
-  const snap = await games(db).doc(gameId).get();
-  if (!snap.exists) throw new HttpError(404, 'game not found');
-  const game = snap.data() as GameDoc;
-  if (game.createdBy !== user.uid) {
-    throw new HttpError(403, 'only the host can invite people to a game');
-  }
-  if (isPartyDoc(game)) {
-    return { id: gameId, kind: 'party', mode: parseParty(game)?.mode ?? 'traitor', presetId: null };
-  }
-  if (isSacreDoc(game)) return { id: gameId, kind: 'cards', mode: null, presetId: null };
-  return { id: gameId, kind: 'war', mode: null, presetId: game.presetId ?? null };
-}
-
 function text(value: unknown, max: number, what: string): string {
   const s = typeof value === 'string' ? value.trim() : '';
   if (s.length > max) throw new HttpError(400, `${what} can be at most ${max} characters`);
@@ -90,6 +65,27 @@ function instant(value: unknown, what: string): Date {
   const date = typeof value === 'string' ? new Date(value) : null;
   if (date === null || Number.isNaN(date.getTime())) throw new HttpError(400, `bad ${what}`);
   return date;
+}
+
+/** An https link, or nothing. Anything else is refused, not quietly dropped. */
+function httpsLink(value: unknown): string {
+  const s = text(value, MAX_LINK, 'the link');
+  if (s === '') return '';
+  let url: URL;
+  try {
+    url = new URL(s);
+  } catch {
+    throw new HttpError(400, 'that link does not look right');
+  }
+  if (url.protocol !== 'https:') throw new HttpError(400, 'the link has to start with https://');
+  return url.toString();
+}
+
+/** A whole number in range, or the fallback for anything else. */
+function count(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+    ? value
+    : fallback;
 }
 
 /** An IANA zone the runtime knows, or UTC. Only ever used to word the time in mail. */
@@ -119,6 +115,7 @@ function toPublic(id: string, doc: InviteDoc, mine: InviteGuest | null): InviteP
   const guests = Object.values(doc.guests).sort(byArrival);
   const names = (answer: InviteAnswer) =>
     guests.filter((g) => g.answer === answer).map((g) => g.name);
+  const online = doc.online === true;
   return {
     id,
     title: doc.title,
@@ -126,15 +123,20 @@ function toPublic(id: string, doc: InviteDoc, mine: InviteGuest | null): InviteP
     status: doc.status,
     startsAt: doc.startsAt.toDate().toISOString(),
     endsAt: doc.endsAt?.toDate().toISOString() ?? null,
-    where: doc.where,
+    where: online ? '' : doc.where,
     note: doc.note,
     coming: names('yes'),
     maybe: names('maybe'),
-    game: doc.game ?? null,
+    comingPlus: guests.filter((g) => g.answer === 'yes').map((g) => g.plus ?? 0),
+    online,
+    link: online ? (doc.link ?? '') : '',
+    days: doc.days ?? null,
+    takes: doc.takes ?? '',
+    game: doc.game != null ? describeGame(doc.game) : null,
     you:
       mine === null || mine.answer === null
         ? null
-        : { name: mine.name, email: mine.email ?? '', answer: mine.answer },
+        : { name: mine.name, email: mine.email ?? '', answer: mine.answer, plus: mine.plus ?? 0 },
   };
 }
 
@@ -149,15 +151,22 @@ export async function createInvite(
   req: CreateInviteRequest,
 ): Promise<{ id: string }> {
   const now = Timestamp.now();
-  const where = text(req?.where, MAX_WHERE, 'where');
+  const online = req?.online === true;
+  const where = online ? '' : text(req?.where, MAX_WHERE, 'where');
   const note = text(req?.note, MAX_NOTE, 'the note');
+  const link = online ? httpsLink(req?.link) : '';
+  const takes = text(req?.takes, MAX_TAKES, 'how long it takes');
+  if (req?.days !== undefined && count(req.days, 2, MAX_DAYS, 0) === 0) {
+    throw new HttpError(400, `it can run for 2 to ${MAX_DAYS} days`);
+  }
+  const days = req?.days ?? null;
   let title = text(req?.title, MAX_TITLE, 'the title');
   let startsAt: Date;
   let endsAt: Date | null;
   const guests: Record<string, InviteGuest> = {};
   let fromPollId: string | null = null;
   // Checked before anything is written, so a guest of a game cannot hang an invite on it.
-  const game =
+  let game =
     typeof req?.forGameId === 'string' && req.forGameId !== ''
       ? await hostedGame(db, req.forGameId, user)
       : null;
@@ -174,6 +183,8 @@ export async function createInvite(
       throw new HttpError(409, 'lock a time on the poll first');
     }
     fromPollId = req.fromPollId;
+    // A poll started from a lobby brings its game along; the organizer is that game's host.
+    if (game === null && poll.game != null) game = poll.game;
     if (title === '') title = poll.title;
     startsAt = locked.startsAt.toDate();
     endsAt = locked.endsAt.toDate();
@@ -222,10 +233,14 @@ export async function createInvite(
     createdAt: now,
     status: 'open',
     startsAt: Timestamp.fromDate(startsAt),
-    endsAt: endsAt === null ? null : Timestamp.fromDate(endsAt),
+    // Something that runs for days has no closing time on the first one.
+    endsAt: endsAt === null || days !== null ? null : Timestamp.fromDate(endsAt),
     timeZone: zone(req?.timeZone),
     where,
     note,
+    ...(online ? { online, link } : {}),
+    ...(days !== null ? { days } : {}),
+    ...(takes !== '' ? { takes } : {}),
     fromPollId,
     ...(game !== null ? { game } : {}),
     guests,
@@ -380,11 +395,21 @@ export function confirmationMail(
     invite.endsAt === null
       ? ''
       : ` to ${fmt({ hour: 'numeric', minute: '2-digit' }, invite.endsAt.toDate())}`;
-  const when = `${day} at ${time}${until}`;
+  const days = invite.days ?? null;
+  const when =
+    days !== null
+      ? `starts ${day} at ${time}, then for about ${days} days`
+      : `${day} at ${time}${until}`;
+  const place = invite.online === true ? 'Online' : invite.where;
+  const join = invite.online === true ? (invite.link ?? '') : '';
+  const takes = invite.takes ?? '';
   const link = `${quorumUrl}/i/${inviteId}`;
   const calendar = answer === 'no' ? null : calendarLink(invite, link);
   // For a game night, the way to the table: only for someone who might come.
-  const played = invite.game != null ? gameName(invite.game) : '';
+  const described = invite.game != null ? describeGame(invite.game) : null;
+  const played = described?.name ?? '';
+  // How to play goes to someone who might come, with the way to their seat.
+  const steps = described !== null && answer !== 'no' ? described.steps : [];
   const seat =
     invite.game != null && answer !== 'no' && playUrl !== undefined
       ? `${playUrl}/g/${invite.game.id}`
@@ -397,11 +422,16 @@ export function confirmationMail(
     `${SAID_LONG[answer]} ${invite.title}`,
     '',
     `When: ${when}`,
-    ...(invite.where !== '' ? [`Where: ${invite.where}`] : []),
+    ...(place !== '' ? [`Where: ${place}`] : []),
+    ...(join !== '' ? [`Link: ${join}`] : []),
+    ...(takes !== '' ? [`Takes: ${takes}`] : []),
     `Host: ${invite.hostName}`,
     ...(invite.note !== '' ? ['', invite.note] : []),
     ...(seat !== null
       ? ['', `We are playing ${played}. Take your seat before the night: ${seat}`]
+      : []),
+    ...(steps.length > 0
+      ? ['', `How to play ${played}:`, ...steps.map((t, i) => `${i + 1}. ${t}`)]
       : []),
     '',
     `Change your answer or see who's coming: ${link}`,
@@ -419,7 +449,7 @@ export function confirmationMail(
   const body = `<!doctype html>
 <html lang="en">
 <body style="margin:0;padding:0;background:#cfe9e6;">
-<div style="display:none;max-height:0;overflow:hidden;">${html(`${SAID_LONG[answer]} ${when}${invite.where !== '' ? `, ${invite.where}` : ''}.`)}</div>
+<div style="display:none;max-height:0;overflow:hidden;">${html(`${SAID_LONG[answer]} ${when}${place !== '' ? `, ${place}` : ''}.`)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#cfe9e6;">
 <tr><td align="center" style="padding:28px 12px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fdfcf9;border-radius:14px;font-family:Arial,Helvetica,sans-serif;color:#2a1c3d;">
@@ -431,9 +461,11 @@ export function confirmationMail(
     <tr><td align="center" style="padding:22px 28px 4px;">
       <div style="${label}">When</div>
       <div style="${fact}">${html(when)}</div>
-      ${invite.where !== '' ? `<div style="${label}">Where</div><div style="${fact}">${html(invite.where)}</div>` : ''}
+      ${place !== '' ? `<div style="${label}">Where</div><div style="${fact}">${html(place)}${join !== '' ? `<br><a href="${html(join)}" style="color:#5e367c;font-size:15px;">Open the link</a>` : ''}</div>` : ''}
+      ${takes !== '' ? `<div style="${label}">Takes</div><div style="${fact}">${html(takes)}</div>` : ''}
       ${invite.note !== '' ? `<div style="font-size:15px;line-height:1.5;padding-bottom:14px;white-space:pre-wrap;">${html(invite.note)}</div>` : ''}
     </td></tr>
+    ${steps.length > 0 ? `<tr><td style="padding:4px 28px 12px;"><div style="${label}text-align:center;padding-bottom:8px;">How to play ${html(played)}</div><ol style="margin:0;padding-left:22px;font-size:15px;line-height:1.5;text-align:left;">${steps.map((t) => `<li style="padding-bottom:6px;">${html(t)}</li>`).join('')}</ol></td></tr>` : ''}
     <tr><td align="center" style="padding:6px 28px 30px;">
       <a href="${html(link)}" style="${button}background:#5e367c;color:#ffffff;">See who's coming or change your answer</a>
       ${seat !== null ? `<div style="padding-top:14px;font-size:15px;">We are playing <b>${html(played)}</b>. <a href="${html(seat)}" style="color:#5e367c;font-weight:bold;">Take your seat</a> before the night.</div>` : ''}
@@ -515,6 +547,8 @@ export async function rsvpInvite(
     me.name = name;
     me.email = email;
     me.answer = answer;
+    // Nobody brings company to something they are not coming to.
+    me.plus = answer === 'no' ? 0 : count(req?.plus, 0, MAX_PLUS, me.plus ?? 0);
     me.answeredAt = Timestamp.now();
     me.tokenHash = hashToken(token);
     tx.set(ref, invite);
@@ -530,19 +564,59 @@ export async function rsvpInvite(
   return { token, invite: toPublic(inviteId, doc, guest) };
 }
 
+const same = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  a != null && b != null && a.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
- * The invite a game's lobby should show: the newest one that is still open. Anyone signed in
- * may ask, because the lobby link is already what lets them see the game, and what comes back
- * is only an id for the public invite page.
+ * What a game's lobby shows about getting people there: the newest open invite, a poll still
+ * finding a time, the game described for a guest, and which of the invite's guests already
+ * have a seat. Anyone signed in may ask, because the lobby link is already what lets them see
+ * the game, and nothing here is more than the public invite page says: names, never contact
+ * details. The matching is done here for that reason.
  */
 export async function inviteForGame(db: Firestore, gameId: string): Promise<GameInviteView> {
-  // One equality on a map field, sorted in memory: no composite index.
-  const snap = await invites(db).where('game.id', '==', gameId).get();
-  const open = snap.docs
+  const gameSnap = await games(db).doc(gameId).get();
+  if (!gameSnap.exists) throw new HttpError(404, 'game not found');
+  const game = gameSnap.data() as GameDoc;
+
+  // One equality on a map field each, sorted in memory: no composite index.
+  const [inviteSnap, pollSnap] = await Promise.all([
+    invites(db).where('game.id', '==', gameId).get(),
+    polls(db).where('game.id', '==', gameId).get(),
+  ]);
+  const invite = inviteSnap.docs
     .map((d) => ({ id: d.id, doc: d.data() as InviteDoc }))
     .filter((x) => x.doc.status === 'open')
-    .sort((a, b) => b.doc.createdAt.toMillis() - a.doc.createdAt.toMillis());
-  return { inviteId: open[0]?.id ?? null };
+    .sort((a, b) => b.doc.createdAt.toMillis() - a.doc.createdAt.toMillis())[0];
+  const poll = pollSnap.docs
+    .map((d) => ({ id: d.id, doc: d.data() as PollDoc }))
+    .filter((x) => x.doc.status === 'open')
+    .sort((a, b) => b.doc.createdAt.toMillis() - a.doc.createdAt.toMillis())[0];
+
+  const seats = (game.seats ?? []).filter((seat) => seat !== null);
+  const seatedNames =
+    invite === undefined
+      ? []
+      : Object.entries(invite.doc.guests)
+          .filter(([key, guest]) =>
+            seats.some(
+              (seat) =>
+                // The same account, the same email, or failing both the same name: a guest
+                // the host seated on their own phone has neither of the first two.
+                seat.uid === key ||
+                same(seat.email, guest.email) ||
+                same(seat.name, guest.name) ||
+                (seat.dependents ?? []).some((d) => same(d.name, guest.name)),
+            ),
+          )
+          .map(([, guest]) => guest.name);
+
+  return {
+    inviteId: invite?.id ?? null,
+    pollId: poll?.id ?? null,
+    game: describeGame(gameRef(gameId, game)),
+    seatedNames,
+  };
 }
 
 /** The host's view: everyone, with the contact details they left. */
@@ -558,7 +632,7 @@ export async function getInviteForHost(
     fromPollId: invite.fromPollId,
     guests: Object.values(invite.guests)
       .sort(byArrival)
-      .map((g) => ({ name: g.name, email: g.email, answer: g.answer })),
+      .map((g) => ({ name: g.name, email: g.email, answer: g.answer, plus: g.plus ?? 0 })),
   };
 }
 
