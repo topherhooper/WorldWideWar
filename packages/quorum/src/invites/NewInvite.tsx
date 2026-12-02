@@ -5,7 +5,8 @@ import type { GamePlan, InviteGameView, PollView } from '@www/server/api-types';
 import { useAuth } from '@www/site/auth';
 import { api, ApiError } from '../api.js';
 import { describeGame, lobbyUrl } from './game.js';
-import { Globe, House, InviteFace } from './InviteFace.js';
+import { moodOf, Scene, sceneFor, useMood } from '@www/site/scenes';
+import { InviteFace } from './InviteFace.js';
 import { formatWhen } from './when.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -128,6 +129,9 @@ export function NewInvite() {
       );
   }, [gameId]);
 
+  // The page wears the weather of what is being made, and changes as the host chooses.
+  useMood(moodOf(sceneFor(game, online)));
+
   const locked = poll?.candidates.find((c) => c.id === poll.lockedCandidateId) ?? null;
   const played = game !== null ? describeGame(game) : null;
   const ideas = (game as { plan?: GamePlan } | null)?.plan?.noteIdeas ?? NOTE_IDEAS;
@@ -203,7 +207,7 @@ export function NewInvite() {
   };
 
   return (
-    <main>
+    <main className="builder-page">
       <section className="panel builder">
         <h2>{played !== null ? `Invite people to ${played.name}` : 'New invite'}</h2>
         <label className="poll-field">
@@ -220,16 +224,12 @@ export function NewInvite() {
         <h3>Where?</h3>
         <div className="pick" role="group" aria-label="Where it happens">
           <button type="button" aria-pressed={!online} onClick={() => setOnline(false)}>
-            <House />
-            <span>
-              <strong>At a place</strong>
-            </span>
+            <Scene name="house" />
+            <strong>At a place</strong>
           </button>
           <button type="button" aria-pressed={online} onClick={() => setOnline(true)}>
-            <Globe />
-            <span>
-              <strong>Online</strong>
-            </span>
+            <Scene name="apart" />
+            <strong>Online</strong>
           </button>
         </div>
         {online ? (
@@ -259,23 +259,24 @@ export function NewInvite() {
         <h3>When?</h3>
         <div className="pick" role="group" aria-label="How long it runs">
           <button type="button" aria-pressed={!overDays} onClick={() => setOverDays(false)}>
-            <span className="pick-leaf" aria-hidden="true">
-              1
+            <span className="pick-art" aria-hidden="true">
+              <span className="pick-leaf">1</span>
             </span>
-            <span>
-              <strong>One time</strong>
-            </span>
+            <strong>One time</strong>
           </button>
           <button type="button" aria-pressed={overDays} onClick={() => setOverDays(true)}>
-            <span className="pick-run" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
+            <span className="pick-art" aria-hidden="true">
+              <span className="pick-run">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
             </span>
-            <span>
-              <strong>Over several days</strong>
-            </span>
+            <strong>Over several days</strong>
           </button>
         </div>
         {pollId !== null && (
@@ -407,23 +408,25 @@ export function NewInvite() {
           Make the invite
         </button>
       </section>
-      <p className="preview-label">What they'll open</p>
-      <div className="invite-preview" aria-hidden="true">
-        <InviteFace
-          hostName={user?.displayName ?? 'Someone'}
-          title={title.trim() === '' ? 'Game night' : title}
-          startsAt={previewStart}
-          endsAt={previewEnd}
-          where={where}
-          note={note}
-          game={game}
-          online={online}
-          link={link.trim()}
-          days={overDays ? days : null}
-          takes={takes.trim()}
-        />
+      <div className="builder-preview" aria-hidden="true">
+        <p className="preview-label">What they'll open</p>
+        <div className="invite-preview">
+          <InviteFace
+            hostName={user?.displayName ?? 'Someone'}
+            title={title.trim() === '' ? 'Game night' : title}
+            startsAt={previewStart}
+            endsAt={previewEnd}
+            where={where}
+            note={note}
+            game={game}
+            online={online}
+            link={link.trim()}
+            days={overDays ? days : null}
+            takes={takes.trim()}
+          />
+        </div>
       </div>
-      <p>
+      <p className="builder-back">
         {game !== null ? <a href={lobbyUrl(game)}>Back to the lobby</a> : <Link to="/">Back</Link>}
       </p>
     </main>

@@ -928,138 +928,234 @@ button.link {
   font-weight: 700;
 }
 
-/* The lobby's Quorum invitation: what was sent, who is coming, who has a seat. */
+/* The lobby's Quorum invitation, drawn as the table from above. */
 .lobby-invite {
   margin: 1rem 0 1.25rem;
-  padding: 1rem 1.1rem;
-  border-radius: 14px;
-  background: var(--panel-2);
-  box-shadow: inset 0 0 0 2px var(--accent-soft);
 }
 .lobby-invite.is-empty {
+  position: relative;
+  overflow: hidden;
+  min-height: 11rem;
+  border-radius: 18px;
+  background: var(--tone);
+  display: grid;
+}
+.lobby-invite.is-empty .scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0.9;
+}
+.lobby-invite-ask {
+  position: relative;
+  align-self: end;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: none;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 2.5rem 1.1rem 1rem;
+  background: linear-gradient(transparent, rgba(20, 10, 30, 0.82) 55%);
+  color: #fff;
 }
-.lobby-invite.is-empty > div {
-  flex: 1 1 16rem;
-}
-.lobby-invite.is-empty strong {
+.lobby-invite-ask strong {
+  flex: 1 1 100%;
   font-family: var(--font-display);
-  font-size: 1.35rem;
+  font-size: 1.6rem;
 }
-.lobby-invite.is-empty p {
-  margin: 0.25rem 0 0;
+.lobby-invite-ask a:not(.lobby-invite-go) {
+  color: #fff;
+  font-weight: 700;
 }
 .lobby-invite-go {
   display: inline-block;
   border: none;
   border-radius: 999px;
   padding: 0.6rem 1.3rem;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: #ffcf5c;
+  color: var(--text);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
 }
-.lobby-invite.is-empty .lobby-invite-go {
-  background: #ffcf5c;
-  color: var(--text);
-}
 button.lobby-invite-go:hover {
-  background: #4b2a66;
+  background: #ffdf8e;
   border: none;
 }
-.lobby-invite-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+/* An oval table with the invitation lying on it, and a chair for everyone coming. */
+.lobby-table {
+  position: relative;
+  width: min(100%, 34rem);
+  aspect-ratio: 1.25;
+  margin: 2.2rem auto 2.6rem;
 }
-.lobby-invite-tag {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+.lobby-table-top {
+  position: absolute;
+  inset: 20% 17%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow:
+    0 0 0 0.45rem var(--tone-soft),
+    0 0 0 0.6rem var(--tone),
+    0 1.2rem 2rem -0.8rem rgba(42, 28, 61, 0.55);
+  display: grid;
+  place-items: center;
 }
-.lobby-invite-head strong {
-  display: block;
+.lobby-table-top .scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+.lobby-table-top > div {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0 12%;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.lobby-table-top strong {
   font-family: var(--font-display);
-  font-size: 1.35rem;
-  line-height: 1.15;
-  color: var(--accent);
+  font-size: clamp(1.1rem, 4.4vw, 1.7rem);
+  line-height: 1.05;
+  color: var(--tone-ink);
 }
-.lobby-invite-head p {
-  margin: 0.2rem 0 0;
+.lobby-table-top span {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+@media (max-width: 30rem) {
+  .lobby-table {
+    aspect-ratio: 1.02;
+  }
+  .lobby-table-top strong {
+    font-size: 1rem;
+  }
+  .lobby-table-top span {
+    font-size: 0.75rem;
+  }
+}
+.lobby-table ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chair {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  width: 5.4rem;
+}
+.chair-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  border-radius: 50%;
+  background: var(--chair);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 4px 10px -3px rgba(42, 28, 61, 0.5);
+}
+.chair-face i {
+  position: absolute;
+  right: -0.5rem;
+  top: -0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font-style: normal;
+  font-size: 0.72rem;
+  box-shadow: 0 0 0 2px var(--chair);
+}
+.chair-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: rgba(253, 252, 249, 0.9);
+}
+/* Coming, not yet in the game: the chair is pulled out but empty. */
+.chair.is-open .chair-face {
+  background: #fff;
+  color: var(--chair);
+  box-shadow: 0 0 0 3px var(--chair);
+  outline: 3px dashed var(--chair);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+.chair.is-maybe .chair-face {
+  background: none;
+  color: var(--muted);
+  box-shadow: none;
+  outline: 3px dotted var(--neutral);
+}
+.chair.is-maybe .chair-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+.lobby-table.is-crowded .chair-face {
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 0.75rem;
+}
+.lobby-table.is-crowded .chair-name {
+  display: none;
+}
+.lobby-invite-count {
+  margin: 0 0 0.6rem;
+  text-align: center;
 }
 .lobby-invite-acts {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 0.9rem;
   font-weight: 700;
 }
-.lobby-invite-count {
-  margin: 0.9rem 0 0.5rem;
-}
-.lobby-guests {
+.lobby-to-seat ul {
   list-style: none;
-  margin: 0 0 0.5rem;
+  margin: 0.9rem 0 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  align-items: start;
-  gap: 0.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
 }
-.lobby-guests li {
+.lobby-to-seat li {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.55rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 12px;
-  background: var(--panel);
-  outline: 2px dashed var(--line);
-  outline-offset: -2px;
-}
-.lobby-guests li.is-seated {
-  background: var(--ok-soft);
-  outline: none;
-}
-.lobby-guests li > span:nth-child(2) {
-  flex: 1 1 6.5rem;
+  gap: 0.5rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: #fff1c9;
   font-weight: 700;
-  overflow-wrap: break-word;
 }
-.lobby-guests li button {
-  white-space: nowrap;
+.lobby-to-seat li button {
   padding: 0;
+  white-space: nowrap;
 }
-.lobby-guests small {
-  display: block;
-  font-weight: 400;
-  color: var(--muted);
+.lobby-to-seat p {
+  text-align: center;
 }
-.lobby-guest-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 1.7rem;
-  height: 1.7rem;
-  border-radius: 50%;
-  background: var(--neutral);
-  color: #fff;
-  font-weight: 700;
-}
-.lobby-guests li.is-seated .lobby-guest-mark {
-  background: var(--ok);
+/* The scene that heads a lobby or a game's explanation. */
+.scene-head {
+  aspect-ratio: 16 / 7;
+  margin: -1rem -1.25rem 1rem;
+  overflow: hidden;
+  border-radius: 14px 14px 0 0;
 }
 
 /* What a game is and how it runs, before a lobby exists. */

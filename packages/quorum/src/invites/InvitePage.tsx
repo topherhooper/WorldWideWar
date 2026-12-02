@@ -8,6 +8,7 @@ import type {
 } from '@www/server/api-types';
 
 import { useAuth } from '@www/site/auth';
+import { moodOf, sceneFor, useMood } from '@www/site/scenes';
 import { api } from '../api.js';
 import { Person } from '../bits.js';
 import { describeGame, lobbyUrl } from './game.js';
@@ -110,6 +111,10 @@ export function InvitePage() {
       live = false;
     };
   }, [uid, id]);
+
+  // The page takes the weather of what it invites to: night for a dinner, storm for a war.
+  const shown = view !== null && typeof view === 'object' ? view : null;
+  useMood(moodOf(sceneFor(shown?.game, shown?.online === true)));
 
   if (view === null) return <div className="center-card">Loading…</div>;
   if (view === 'gone') return <div className="center-card">This invite doesn't exist.</div>;
@@ -226,7 +231,16 @@ export function InvitePage() {
         {open && (
           <>
             {view.you !== null && picked === null && (
-              <p className="invite-said">{SAID[view.you.answer]}</p>
+              <p className={`invite-said is-${view.you.answer}`}>
+                {SAID[view.you.answer]}
+                {view.you.answer === 'yes' && (
+                  <span className="burst" aria-hidden="true">
+                    {Array.from({ length: 10 }, (_, i) => (
+                      <i key={i} style={{ ['--a' as string]: `${i * 36}deg` }} />
+                    ))}
+                  </span>
+                )}
+              </p>
             )}
             <div className="invite-rsvp" role="group" aria-label="Your answer">
               {CHOICES.map((c) => {

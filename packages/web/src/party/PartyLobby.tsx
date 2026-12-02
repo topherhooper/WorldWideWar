@@ -10,6 +10,7 @@ import type { PartyGameView } from '@www/server/api-types';
 
 import { DeleteGame } from '../game/DeleteGame.js';
 import { LobbyInvite } from '../LobbyInvite.js';
+import { useMood } from '@www/site/scenes';
 
 /**
  * Filling the hall. The invite link is the page's own URL, exactly as for every
@@ -56,6 +57,8 @@ export function PartyLobby({
     void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true));
   };
 
+  // Both parties happen after dark.
+  useMood('night');
   const kids = view.party.roster.filter((r) => r.young && !r.absent).length;
   // One seat holds four people besides its owner (the server's limit).
   const phoneFull = (mine?.dependents.length ?? 0) >= 4;

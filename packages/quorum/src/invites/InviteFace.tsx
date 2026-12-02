@@ -1,38 +1,20 @@
 import type { ReactNode } from 'react';
 import type { InviteGameView } from '@www/server/api-types';
+import { Scene, sceneFor } from '@www/site/scenes';
 
 import { DayLeaf, daysAway } from '../bits.js';
 import { describeGame } from './game.js';
 import { formatWhen } from './when.js';
 
 const DAY_MS = 86_400_000;
-/** As many day tiles as fit a phone's width; a longer run ends in "+". */
+/** Two weeks of day tiles; a longer run ends in "+". */
 const RUN_SHOWN = 14;
-
-/** A small globe: the place of something that happens apart. */
-export const Globe = () => (
-  <svg className="glyph" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="9.2" fill="#bfe3ea" stroke="currentColor" strokeWidth="1.8" />
-    <path
-      d="M3 12h18M12 2.8c3 3 3 15.4 0 18.4M12 2.8c-3 3-3 15.4 0 18.4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-    />
-  </svg>
-);
-
-/** A small house: the place of something that happens at somebody's. */
-export const House = () => (
-  <svg className="glyph" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M4 11.5 12 4l8 7.5V20H4z" fill="#f6d9a8" stroke="currentColor" strokeWidth="1.8" />
-    <path d="M10 20v-5h4v5" fill="#c2437a" stroke="currentColor" strokeWidth="1.6" />
-  </svg>
-);
+/** The garden's colours, one to a day, so a run of days reads as a string of flags. */
+const RUN_COLOURS = ['#e8662c', '#e3b93a', '#6cc3cf', '#c2437a', '#9cc77e', '#b79be0', '#f2a0a0'];
 
 /**
- * Something that runs over days, drawn as the days themselves: a tile for each, the first one
- * inked in, so "ten days" is a length you can see and not a number to read.
+ * Something that runs over days, drawn as the days themselves: a tile for each, a week to a
+ * row, so "ten days" is a length you can see and not a number to read.
  */
 function Run({ startsAt, days }: { startsAt: string; days: number }) {
   const start = new Date(startsAt);
@@ -44,7 +26,11 @@ function Run({ startsAt, days }: { startsAt: string; days: number }) {
         {Array.from({ length: shown }, (_, i) => {
           const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
           return (
-            <li key={i} className={i === 0 ? 'is-first' : ''}>
+            <li
+              key={i}
+              className={i === 0 ? 'is-first' : ''}
+              style={{ ['--flag' as string]: RUN_COLOURS[i % RUN_COLOURS.length] }}
+            >
               {d.getDate()}
             </li>
           );
@@ -60,14 +46,15 @@ function Run({ startsAt, days }: { startsAt: string; days: number }) {
 }
 
 /**
- * The invitation card itself: who, what, the day as a calendar leaf, when, where and the
- * note. The invite page puts the answer buttons inside it; the new-invite form shows it as
- * what is about to be sent, where a missing time is simply not drawn yet. An invite made
- * from a game on Play also carries a ticket saying what will be played.
+ * The invitation card itself. It opens with a drawn scene of what the get-together is (the
+ * game's own, or a house or a sky of phones), then who, what, the day as a calendar leaf,
+ * when, where and the note. The invite page puts the answer buttons inside it; the
+ * new-invite form shows it as what is about to be sent, where a missing time is simply not
+ * drawn yet.
  *
- * It bends to what the get-together is. One that happens apart says "online" where the
- * place would be, with its link. One that runs for days draws the days. One that says how
- * much of your time it takes says so, because for a ten-day game that is the first question.
+ * It bends to what the get-together is. One that happens apart says "Online" where the place
+ * would be, with its link. One that runs for days draws the days. One that says how much of
+ * your time it takes says so, because for a ten-day game that is the first question.
  */
 export function InviteFace({
   hostName,
@@ -97,13 +84,17 @@ export function InviteFace({
   children?: ReactNode;
 }) {
   const played = game != null ? describeGame(game) : null;
+  const scene = sceneFor(game, online);
   const opener = online
     ? played !== null
       ? 'is starting a game'
       : 'is getting people together'
     : `is having people over${played !== null ? ' for a game' : ''}`;
   return (
-    <article className={`invite${online ? ' is-online' : ''}`}>
+    <article className={`invite tone-${scene}`}>
+      <div className="invite-scene">
+        <Scene name={scene} />
+      </div>
       <p className="invite-from">
         {hostName} {opener}
       </p>
@@ -123,9 +114,7 @@ export function InviteFace({
         {online ? (
           <div>
             <dt>Where</dt>
-            <dd className="invite-online">
-              <Globe /> Online
-            </dd>
+            <dd>Online</dd>
           </div>
         ) : (
           where !== '' && (
