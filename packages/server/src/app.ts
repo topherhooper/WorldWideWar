@@ -24,6 +24,7 @@ import {
   createGame,
   deleteGame,
   getView,
+  getHistory,
   joinGame,
   pickStart,
   listGames,
@@ -390,6 +391,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       api.post('/games/:id/config', async (req) => {
         const { id } = req.params as { id: string };
         return updateConfig(db, id, req.user, req.body as UpdateConfigRequest);
+      });
+
+      // A finished game, turn by turn.
+      api.get('/games/:id/history', async (req) => {
+        const { id } = req.params as { id: string };
+        return getHistory(db, id, req.user);
       });
 
       // Where a seated player starts, on a real map.

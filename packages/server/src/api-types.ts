@@ -206,6 +206,20 @@ export interface UpdateConfigRequest {
   turnCap?: number;
 }
 
+/**
+ * A finished game, turn by turn, for the replay. `owner` and `collapsed` are the map as it
+ * stood after that turn, by territory; they are null for turns played before the server kept
+ * them, where the client works the map out from the report instead.
+ */
+export interface GameHistoryView {
+  frames: {
+    turn: number;
+    report: TurnReport;
+    owner: (number | null)[] | null;
+    collapsed: boolean[] | null;
+  }[];
+}
+
 /** A seated player picking where they start, or null to take the pick back. */
 export interface PickStartRequest {
   territory: number | null;

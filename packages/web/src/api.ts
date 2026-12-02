@@ -2,6 +2,7 @@ import type {
   AnyGameView,
   CreateGameRequest,
   Dependent,
+  GameHistoryView,
   GameInviteView,
   GameSummaryView,
   GameView,
@@ -31,6 +32,8 @@ export const api = {
   getGame: (id: string) => apiFetch<AnyGameView>('GET', `/api/games/${id}`),
   join: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/join`),
   start: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/start`),
+  /** A finished game, turn by turn, for the replay. */
+  gameHistory: (id: string) => apiFetch<GameHistoryView>('GET', `/api/games/${id}/history`),
   /** Where a seated player starts on a real map; null takes the pick back. */
   pickStart: (id: string, territory: number | null) =>
     apiFetch<GameView>('POST', `/api/games/${id}/pick`, { territory }),

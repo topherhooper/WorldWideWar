@@ -16,6 +16,7 @@ import {
   HttpError,
   type AuthedUser,
   pickStart,
+  getHistory,
 } from './games.js';
 
 const alice: AuthedUser = { uid: 'u-alice', name: 'Alice', email: 'alice@test.dev' };
@@ -361,6 +362,33 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('games service', () => {
       const view = await startGame(db, id, alice);
       expect(view.status).toBe('active');
       expect(view.state?.capital[0]).toBe(named(lobby, 'Tennessee'));
+    });
+  });
+
+  describe('the replay of a finished game', () => {
+    it('is every turn with the map as it stood, and only once the game is over', async () => {
+      const mailer = new LogMailer();
+      const id = await createTestGame(db, alice, { playerCount: 2, turnMinutes: 60, turnCap: 5 });
+      await joinGame(db, id, bob);
+      await expect(getHistory(db, id, alice)).rejects.toMatchObject({ statusCode: 409 });
+
+      let view = await getView(db, id, alice);
+      for (let turn = 0; turn < 40 && view.status === 'active'; turn++) {
+        view = await resolveNow(testDeps(db, mailer), id, alice);
+      }
+      expect(view.status).toBe('finished');
+
+      const { frames } = await getHistory(db, id, alice);
+      expect(frames.length).toBeGreaterThan(0);
+      expect(frames.map((f) => f.turn)).toEqual(frames.map((_, i) => i + 1));
+      for (const frame of frames) {
+        expect(frame.report.turn).toBe(frame.turn);
+        expect(frame.owner).toHaveLength(view.map.territories.length);
+        expect(frame.collapsed).toHaveLength(view.map.territories.length);
+      }
+      // The last frame is how the game ended.
+      expect(frames[frames.length - 1]?.owner).toEqual(view.state?.owner);
+      expect(frames[frames.length - 1]?.report.result).not.toBeNull();
     });
   });
 });

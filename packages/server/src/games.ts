@@ -34,6 +34,7 @@ import type {
   SeatView,
   SubmitOrdersRequest,
   SubmitOrdersResponse,
+  GameHistoryView,
   PickStartRequest,
   UpdateConfigRequest,
 } from './api-types.js';
@@ -497,6 +498,39 @@ export async function updateConfig(
     return game;
   });
   return getView(db, gameId, user, doc);
+}
+
+/**
+ * Every turn of a finished game, for the replay. Only once it is over: until then the map is
+ * each player's own view of it, and some turns are fought in fog.
+ */
+export async function getHistory(
+  db: Firestore,
+  gameId: string,
+  _user: AuthedUser,
+): Promise<GameHistoryView> {
+  const game = asWarDoc(await loadGame(db, gameId), 'history');
+  if (game.status !== 'finished') {
+    throw new HttpError(409, 'the replay is ready when the game is over');
+  }
+  const snap = await reportsCol(db, gameId).get();
+  const frames = snap.docs
+    .map((doc) => {
+      const data = doc.data() as {
+        reportJson: string;
+        owner?: (number | null)[];
+        collapsed?: boolean[];
+      };
+      const report = JSON.parse(data.reportJson) as TurnReport;
+      return {
+        turn: report.turn,
+        report,
+        owner: data.owner ?? null,
+        collapsed: data.collapsed ?? null,
+      };
+    })
+    .sort((a, b) => a.turn - b.turn);
+  return { frames };
 }
 
 /**
