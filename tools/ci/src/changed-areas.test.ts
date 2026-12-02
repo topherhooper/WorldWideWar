@@ -9,8 +9,7 @@ describe('isDocPath', () => {
     expect(isDocPath('packages/web/README.md')).toBe(true);
     expect(isDocPath('.claude/settings.json')).toBe(true);
     // Every PR under this harness resolves or files a task. If task files ever
-    // stopped counting as documentation, each one would trigger the 800-game
-    // balance sweep.
+    // stopped counting as documentation, each one would run the whole suite.
     expect(isDocPath('tasks/storm-warning-deadline.md')).toBe(true);
   });
 
@@ -25,7 +24,7 @@ describe('selectCiJobs', () => {
   it('selects nothing for a docs-only changeset', () => {
     expect(
       selectCiJobs(['docs/onboarding-gaps.md', 'tasks/tier-list-round-cue.md', 'README.md']),
-    ).toEqual({ test: false, serverTest: false, mapgen: false, balance: false });
+    ).toEqual({ test: false, serverTest: false, mapgen: false });
   });
 
   it('selects everything for an engine change', () => {
@@ -37,7 +36,6 @@ describe('selectCiJobs', () => {
       test: true,
       serverTest: true,
       mapgen: false,
-      balance: false,
     });
   });
 
@@ -46,16 +44,14 @@ describe('selectCiJobs', () => {
       test: true,
       serverTest: false,
       mapgen: false,
-      balance: false,
     });
   });
 
-  it('runs the balance sweep when the harness itself changes', () => {
+  it('runs only the tests when a tool changes', () => {
     expect(selectCiJobs(['tools/simulate/src/report.ts'])).toEqual({
       test: true,
       serverTest: false,
       mapgen: false,
-      balance: true,
     });
   });
 
@@ -76,7 +72,6 @@ describe('selectCiJobs', () => {
       test: false,
       serverTest: false,
       mapgen: false,
-      balance: false,
     });
   });
 });

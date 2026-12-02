@@ -24,7 +24,6 @@ jobs:
       test: ${{ steps.select.outputs.test }}
       serverTest: ${{ steps.select.outputs.serverTest }}
       mapgen: ${{ steps.select.outputs.mapgen }}
-      balance: ${{ steps.select.outputs.balance }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,36 +146,9 @@ jobs:
         env:
           MAPGEN_SEEDS: '300'
 
-  balance:
-    name: Balance and social gates
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.balance != 'false' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-
-      # The harness imports @www/engine through the workspace link, which
-      # resolves to the package's compiled dist. Only the check job happens to
-      # build as a side effect of typechecking, so this job must build
-      # explicitly or it cannot resolve the engine at all.
-      - run: pnpm build
-
-      # Seat fairness and game length say whether it is a fair, fast game;
-      # betrayal rate and shared-win rate say whether the social layer has any
-      # teeth. `pnpm sim` exits non-zero when a gate fails, so a tuning change
-      # that quietly guts the pact cannot merge.
-      #
-      # One worker per core. Nearly all the time is the twelve-player games, so running the
-      # table sizes side by side gained nothing (measured: 97s against 99s); splitting each
-      # size's games across the cores does. The report is identical with any number of
-      # workers: a game is a pure function of its seed (tools/simulate/src/main.ts).
-      - name: Play 800 games per table size
-        run: pnpm exec tsx tools/simulate/src/main.ts --games 800 --players 2,4,6,8,12 --workers auto
+  # There is no balance job. The 800-games-a-table-size run was a gate here until
+  # 2026-12-02, when the owner took it out: it was the slowest thing in CI by a distance and
+  # ran on every engine change, most of which cannot move it. It is a tool now, run by hand
+  # when the rules or the bots change:
+  #
+  #   pnpm sim -- --games 800 --players 2,4,6,8,12 --workers auto

@@ -334,16 +334,23 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm test:server
 `pnpm test:server` needs Java 21 and the Firebase emulator. If you can't run it, say so
 rather than reporting a green run.
 
-CI (`.github/workflows/ci.yml`) runs the same gate starting with `format:check`, then
-two sweeps that can fail on changes which pass locally: a 300-seed mapgen sweep, and an
-800-game balance run across 2/4/6/8/12 players that exits non-zero on a fairness gate.
-Engine changes should expect both.
+CI (`.github/workflows/ci.yml`) runs the same gate starting with `format:check`, then a
+sweep that can fail on changes which pass locally: 300 seeds through the map generator.
+Engine changes should expect it.
+
+Game balance is not part of CI. It was, as an 800-game run per table size, until
+2026-12-02; it is an ad hoc tool now. Run it by hand when the rules or the bots change, and
+say in the PR what it showed:
+
+```bash
+pnpm sim -- --games 800 --players 2,4,6,8,12 --workers auto
+```
 
 Which of those actually run depends on what you touched. A `changes` job maps the changed
 paths to jobs through `tools/ci/src/changed-areas.ts` and the rest of the workflow reads
 its output: `format:check`, `lint` and `typecheck` always run; `pnpm test` skips only on a
 documentation-only change; the server suite needs `packages/server` or `packages/engine`;
-the sweeps need `packages/engine` (mapgen) or `packages/engine`/`tools` (balance). Anything
+the mapgen sweep needs `packages/engine`. Anything
 the table does not recognize — the lockfile, root config, the workflow itself — runs
 everything. Documentation-only pushes to `main` also skip deployment; see
 `docs/deployment.md`.
