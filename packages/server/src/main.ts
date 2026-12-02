@@ -1,7 +1,6 @@
 import { buildApp } from './app.js';
 import { realVerifiers } from './auth.js';
 import { LogMailer, resendMailer } from './mailer.js';
-import { LogPusher, fcmPusher } from './pusher.js';
 import { realSessions } from './session.js';
 import { initFirestore } from './store.js';
 import { unsubSignerFromEnv } from './unsub.js';
@@ -26,14 +25,10 @@ const mailer =
 // notify.ts.
 const alertMailer = process.env.GAME_ALERTS?.trim() === 'on' ? mailer : new LogMailer();
 
-// Locally and under the emulator there is no FCM, so the default is the log transport.
-const pusher = process.env.PUSH_TRANSPORT === 'fcm' ? fcmPusher() : new LogPusher();
-
 const app = buildApp({
   db: initFirestore(projectId),
   mailer,
   alertMailer,
-  pusher,
   verifiers: realVerifiers({
     tickAudience: process.env.TICK_AUDIENCE ?? baseUrl,
     tickServiceAccount: process.env.TICK_SERVICE_ACCOUNT ?? '',

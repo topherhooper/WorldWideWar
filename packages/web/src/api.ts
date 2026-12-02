@@ -13,7 +13,6 @@ import type {
   UpdatePartyConfigRequest,
   UpdateSacreConfigRequest,
   UpdatePrefsRequest,
-  PushTestResponse,
 } from '@www/server/api-types';
 import type { PartyAction } from '@www/engine/party';
 import type { SacreAction } from '@www/engine/sacre';
@@ -54,5 +53,4 @@ export const api = {
     apiFetch<SacreGameView>('POST', `/api/games/${id}/cards/act`, { action }),
   getPrefs: () => apiFetch<NotifyPrefs>('GET', '/api/prefs'),
   updatePrefs: (patch: UpdatePrefsRequest) => apiFetch<NotifyPrefs>('PUT', '/api/prefs', patch),
-  testPush: () => apiFetch<PushTestResponse>('POST', '/api/push/test'),
 };

@@ -9,10 +9,13 @@ import './styles.css';
 
 const router = createBrowserRouter(routes);
 
-// Production only: a worker under the Vite dev server makes stale bundles confusing,
-// and the emulators have no FCM anyway.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register('/sw.js');
+// Phone notifications were removed on 2026-12-02. The worker that showed them is gone;
+// this takes it off any phone that still has it.
+if ('serviceWorker' in navigator) {
+  void navigator.serviceWorker
+    .getRegistrations()
+    .then((all) => all.forEach((r) => void r.unregister()))
+    .catch(() => undefined);
 }
 
 const root = document.getElementById('root');

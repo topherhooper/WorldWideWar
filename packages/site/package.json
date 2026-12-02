@@ -7,7 +7,6 @@
   "exports": {
     "./auth": "./src/auth.tsx",
     "./session": "./src/session.ts",
-    "./push": "./src/push.ts",
     "./api": "./src/api.ts",
     "./time": "./src/time.ts",
     "./sites": "./src/sites.ts",

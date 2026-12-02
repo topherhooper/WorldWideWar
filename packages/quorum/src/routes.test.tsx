@@ -21,11 +21,6 @@ vi.mock('firebase/auth', () => {
     __setUser: (user: unknown) => authCallback?.(user),
   };
 });
-vi.mock('@www/site/push', () => ({
-  disablePush: vi.fn(() => Promise.resolve()),
-  enablePush: vi.fn(() => Promise.resolve()),
-  pushStatus: vi.fn(() => new Promise(() => {})),
-}));
 vi.mock('./api.js', () => ({
   api: {
     listPolls: vi.fn().mockResolvedValue([]),
