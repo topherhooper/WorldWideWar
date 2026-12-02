@@ -6,16 +6,17 @@ import {
   MAX_TURN_CAP,
   MIN_PLAYERS,
   DEFAULT_MAP_ID,
+  MAX_START_CHOICES,
   MIN_TURN_CAP,
   assignStarts,
   createInitialState,
   decideTiersList,
+  draftOrder,
   generateMap,
   inContest,
   makeTiersList,
   normalizeOrders,
   normalizeTiersList,
-  pickProblem,
   presetById,
   presetRules,
   realMap,
@@ -241,6 +242,12 @@ export async function getView(
     map: parseMap(game),
     mapId: game.mapId ?? null,
     picks: game.status === 'lobby' && game.mapId !== undefined ? picksBySlot(game) : [],
+    myChoices:
+      game.status === 'lobby' && game.mapId !== undefined && mySlot !== null
+        ? (choicesBySlot(game)[mySlot] ?? [])
+        : [],
+    draftOrder:
+      game.status === 'lobby' && game.mapId !== undefined ? draftOrder(parseMap(game)) : [],
     state: state === null ? null : redact(state, mySlot),
     mySlot,
     myOrders,
@@ -288,9 +295,17 @@ async function readLobbyLists(
   return lists;
 }
 
-/** Where each seat has picked to start, by slot; null where a seat has not. */
+/** Where each seat would like to start, by slot, best first; empty where a seat has not said. */
+function choicesBySlot(game: WarGameDoc): number[][] {
+  return Array.from({ length: game.playerCount }, (_, slot) => {
+    const wish = game.picks?.[String(slot)];
+    return wish === undefined ? [] : typeof wish === 'number' ? [wish] : wish;
+  });
+}
+
+/** Each seat's first choice, by slot; null where a seat has not chosen. */
 function picksBySlot(game: WarGameDoc): (number | null)[] {
-  return Array.from({ length: game.playerCount }, (_, slot) => game.picks?.[String(slot)] ?? null);
+  return choicesBySlot(game).map((wish) => wish[0] ?? null);
 }
 
 /**
@@ -325,7 +340,7 @@ function activate(doc: WarGameDoc, now: Timestamp, lobbyLists: readonly (string[
   if (doc.mapId !== undefined) {
     // The picks become the map's starts, with everyone who did not pick placed apart from
     // them. Seeded by the map's own seed, which is already public; the combat seed stays put.
-    map = assignStarts(map, picksBySlot(doc), map.seed);
+    map = assignStarts(map, choicesBySlot(doc), map.seed);
     doc.mapJson = serializeMap(map);
     delete doc.picks;
   }
@@ -534,9 +549,10 @@ export async function getHistory(
 }
 
 /**
- * A seated player picks where they start on a real map, or takes the pick back. First come,
- * first served, and never next door to somebody else's pick. If that was the last pick a full
- * table was waiting for, the game begins.
+ * A seated player says where they would like to start on a real map: up to three places,
+ * best first, or nothing to take it back. Nothing is refused for being wanted by someone
+ * else: clashes are settled when the game starts, in the draft order, so being quick to the
+ * lobby earns nothing. If that was the last list a full table was waiting for, the game begins.
  */
 export async function pickStart(
   db: Firestore,
@@ -553,16 +569,22 @@ export async function pickStart(
     const slot = slotOf(game, user.uid);
     if (slot === null) throw new HttpError(403, 'not seated in this game');
 
-    const picks = { ...(game.picks ?? {}) };
-    const territory = req?.territory ?? null;
-    if (territory === null) {
-      delete picks[String(slot)];
-    } else {
-      if (!Number.isInteger(territory)) throw new HttpError(400, 'bad territory');
-      const problem = pickProblem(parseMap(game), picksBySlot(game), slot, territory);
-      if (problem !== null) throw new HttpError(409, problem);
-      picks[String(slot)] = territory;
+    const wanted = Array.isArray(req?.territories)
+      ? req.territories
+      : req?.territory === null || req?.territory === undefined
+        ? []
+        : [req.territory];
+    const places = parseMap(game).territories.length;
+    if (
+      wanted.length > MAX_START_CHOICES ||
+      new Set(wanted).size !== wanted.length ||
+      wanted.some((t) => !Number.isInteger(t) || t < 0 || t >= places)
+    ) {
+      throw new HttpError(400, `name up to ${MAX_START_CHOICES} different places on the map`);
     }
+    const picks = { ...(game.picks ?? {}) };
+    if (wanted.length === 0) delete picks[String(slot)];
+    else picks[String(slot)] = wanted;
     game.picks = picks;
 
     const lobbyLists = await readLobbyLists(tx, db, gameId, game);

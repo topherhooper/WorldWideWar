@@ -34,9 +34,9 @@ export const api = {
   start: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/start`),
   /** A finished game, turn by turn, for the replay. */
   gameHistory: (id: string) => apiFetch<GameHistoryView>('GET', `/api/games/${id}/history`),
-  /** Where a seated player starts on a real map; null takes the pick back. */
-  pickStart: (id: string, territory: number | null) =>
-    apiFetch<GameView>('POST', `/api/games/${id}/pick`, { territory }),
+  /** Where a seated player would like to start: up to three places, best first. */
+  pickStart: (id: string, territories: number[]) =>
+    apiFetch<GameView>('POST', `/api/games/${id}/pick`, { territories }),
   updateConfig: (id: string, req: UpdateConfigRequest) =>
     apiFetch<GameView>('POST', `/api/games/${id}/config`, req),
   resolveNow: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/resolve`),

@@ -290,35 +290,57 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('games service', () => {
       expect(tn.map.territories).toHaveLength(95);
     });
 
-    it('lets seated players pick where they start, first come and not next door', async () => {
+    it('lets seated players name up to three places, and refuses nothing for being wanted', async () => {
       const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
       await joinGame(db, id, bob);
       const lobby = await getView(db, id, alice);
-      const [tn, ky, ca] = ['Tennessee', 'Kentucky', 'California'].map((n) => named(lobby, n));
+      const [tn, ky, ca, me] = ['Tennessee', 'Kentucky', 'California', 'Maine'].map((n) =>
+        named(lobby, n),
+      ) as [number, number, number, number];
+      expect([...lobby.draftOrder].sort()).toEqual([0, 1, 2]);
 
-      const picked = await pickStart(db, id, alice, { territory: tn as number });
+      const picked = await pickStart(db, id, alice, { territories: [tn, ca] });
       expect(picked.picks).toEqual([tn, null, null]);
-      await expect(pickStart(db, id, bob, { territory: tn as number })).rejects.toThrow(
-        /already taken/,
+      expect(picked.myChoices).toEqual([tn, ca]);
+      // Bob may want the same place, and the one next door: clashes are settled at the start.
+      const bobs = await pickStart(db, id, bob, { territories: [tn, ky, me] });
+      expect(bobs.picks).toEqual([tn, tn, null]);
+      expect(bobs.myChoices).toEqual([tn, ky, me]);
+      // Each player sees only their own list.
+      expect((await getView(db, id, alice)).myChoices).toEqual([tn, ca]);
+
+      await expect(pickStart(db, id, carol, { territories: [ca] })).rejects.toThrow(HttpError); // not seated
+      await expect(pickStart(db, id, bob, { territories: [tn, ky, me, ca] })).rejects.toThrow(
+        /up to 3/,
       );
-      await expect(pickStart(db, id, bob, { territory: ky as number })).rejects.toThrow(
-        /right next to Tennessee/,
-      );
-      await expect(pickStart(db, id, carol, { territory: ca as number })).rejects.toThrow(
-        HttpError,
-      ); // not seated
-      expect((await pickStart(db, id, bob, { territory: ca as number })).picks).toEqual([
-        tn,
-        ca,
-        null,
-      ]);
-      // A pick can be taken back, and changing the map throws them all away.
-      expect((await pickStart(db, id, bob, { territory: null })).picks).toEqual([tn, null, null]);
+      await expect(pickStart(db, id, bob, { territories: [tn, tn] })).rejects.toThrow(HttpError);
+      await expect(pickStart(db, id, bob, { territories: [999] })).rejects.toThrow(HttpError);
+      // The one-place form older pages send still works, and an empty list takes it back.
+      expect((await pickStart(db, id, bob, { territory: ca })).myChoices).toEqual([ca]);
+      expect((await pickStart(db, id, bob, { territories: [] })).picks).toEqual([tn, null, null]);
+      // Changing the map throws every list away.
       expect((await updateConfig(db, id, alice, { mapId: 'europe' })).picks).toEqual([
         null,
         null,
         null,
       ]);
+    });
+
+    it('settles a clash in the draft order when the game starts', async () => {
+      const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
+      await joinGame(db, id, bob);
+      const lobby = await getView(db, id, alice);
+      const [tn, ca, me] = ['Tennessee', 'California', 'Maine'].map((n) => named(lobby, n)) as [
+        number,
+        number,
+        number,
+      ];
+      await pickStart(db, id, alice, { territories: [tn, ca] });
+      await pickStart(db, id, bob, { territories: [tn, me] });
+      const view = await startGame(db, id, alice);
+      const aliceFirst = lobby.draftOrder.indexOf(0) < lobby.draftOrder.indexOf(1);
+      expect(view.state?.capital[0]).toBe(aliceFirst ? tn : ca);
+      expect(view.state?.capital[1]).toBe(aliceFirst ? me : tn);
     });
 
     it('starts everyone where they picked, and places the rest apart from them', async () => {

@@ -89,10 +89,17 @@ export interface WarGameView {
   /** Which real map the game is on. Null for a game made on a made-up world. */
   mapId: string | null;
   /**
-   * In the lobby of a real map: where each seat has picked to start, by slot, null for a seat
-   * that has not. Once the game starts the picks are the map's starts and this is empty.
+   * In the lobby of a real map: each seat's first choice of where to start, by slot, null for
+   * a seat that has not chosen. Once the game starts this is empty.
    */
   picks: (number | null)[];
+  /** The viewer's own list of places, best first; up to three. Empty if they have none. */
+  myChoices: number[];
+  /**
+   * The order seats are served in when two want the same place, by slot. Settled when the
+   * map is made. Empty outside the lobby of a real map.
+   */
+  draftOrder: number[];
   /** Redacted for the viewer; null while in lobby. */
   state: GameState | null;
   mySlot: number | null;
@@ -220,9 +227,13 @@ export interface GameHistoryView {
   }[];
 }
 
-/** A seated player picking where they start, or null to take the pick back. */
+/**
+ * A seated player saying where they would like to start: up to three places, best first.
+ * An empty list takes it all back. `territory` is the one-place form older pages send.
+ */
 export interface PickStartRequest {
-  territory: number | null;
+  territories?: number[];
+  territory?: number | null;
 }
 
 export interface SubmitLobbyListRequest {

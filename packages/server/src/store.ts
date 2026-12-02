@@ -71,8 +71,11 @@ export interface WarGameDoc extends GameDocBase {
    * maps, which keep the made-up world in their `mapJson`.
    */
   mapId?: string;
-  /** Lobby only: where each seat has picked to start, slot to territory. */
-  picks?: Record<string, number>;
+  /**
+   * Lobby only: where each seat would like to start, slot to its places, best first. A bare
+   * number is the one-place form written before the ranked draft.
+   */
+  picks?: Record<string, number | number[]>;
 }
 
 export interface PartyGameDoc extends GameDocBase {
