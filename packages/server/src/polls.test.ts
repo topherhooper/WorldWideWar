@@ -55,7 +55,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('polls', () => {
       ['an empty title', { title: '   ' }],
       ['an 81-character title', { title: 'x'.repeat(81) }],
       ['one candidate', { candidates: [slot(2)] }],
-      ['seven candidates', { candidates: [1, 2, 3, 4, 5, 6, 7].map(slot) }],
+      ['forty-three candidates', { candidates: Array.from({ length: 43 }, (_, i) => slot(i + 1)) }],
       [
         'a malformed instant',
         { candidates: [slot(2), { startsAt: 'soon', endsAt: iso(3 * 24 * HOUR) }] },

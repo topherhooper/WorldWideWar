@@ -3,7 +3,7 @@
 const HOUR = 60 * 60 * 1000;
 export const MAX_SPAN_MS = 24 * HOUR;
 export const MIN_CANDIDATES = 2;
-export const MAX_CANDIDATES = 6;
+export const MAX_CANDIDATES = 42;
 
 /** One row of the "when" list, as the browser's date and time inputs hold it. */
 export interface CandidateRow {

@@ -66,9 +66,23 @@ const renderPage = (view: PollView) =>
     </MemoryRouter>,
   );
 
-const confirmButton = () => screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
-const yesButtons = () => screen.getAllByRole('button', { name: 'Yes' });
-const noButtons = () => screen.getAllByRole('button', { name: 'No' });
+const cells = () => [...document.querySelectorAll('.board-cell')] as HTMLElement[];
+const dots = (cell: HTMLElement | undefined) => cell?.querySelectorAll('i').length;
+const twoAnswered = (): PollView['members'] => [
+  {
+    uid: 'u-alice',
+    name: 'Alice',
+    answeredAt: '2026-10-01T10:00:00Z',
+    answers: { c1: 'yes', c2: 'no', c3: 'yes' },
+  },
+  {
+    uid: 'u-bob',
+    name: 'Bob',
+    answeredAt: '2026-10-01T11:00:00Z',
+    answers: { c1: 'yes', c2: 'no', c3: 'yes' },
+  },
+  { uid: 'u-carol', name: 'Carol', answeredAt: null, answers: {} },
+];
 
 describe('PollPage', () => {
   beforeEach(() => {
@@ -77,57 +91,48 @@ describe('PollPage', () => {
   });
   afterEach(cleanup);
 
-  it('keeps Confirm disabled until every row is set', () => {
-    renderPage(poll());
-    expect(confirmButton().disabled).toBe(true);
-    fireEvent.click(yesButtons()[0]);
-    fireEvent.click(noButtons()[1]);
-    expect(confirmButton().disabled).toBe(true);
-    fireEvent.click(yesButtons()[2]);
-    expect(confirmButton().disabled).toBe(false);
+  it('is a board: a cell for every time, a dot in it for each friend who can', () => {
+    renderPage(poll({ me: 'u-alice' }));
+    expect(cells()).toHaveLength(3);
+    expect(cells().map(dots)).toEqual([1, 0, 1]);
+    expect(screen.getByLabelText('Who is on this poll').children).toHaveLength(3);
   });
 
-  it('sends exactly one answer per candidate', async () => {
+  it('a tap says "I can"; what is left untapped is sent as a no', async () => {
     answerPoll.mockResolvedValue(poll());
     renderPage(poll());
-    fireEvent.click(yesButtons()[0]);
-    fireEvent.click(noButtons()[1]);
-    fireEvent.click(yesButtons()[2]);
+    expect(screen.getByRole('button', { name: 'None of these work' })).toBeTruthy();
+    fireEvent.click(cells()[0] as HTMLElement);
+    fireEvent.click(cells()[2] as HTMLElement);
+    // your own dot joins Alice's as you tap
+    expect(cells().map(dots)).toEqual([2, 0, 2]);
     await act(async () => {
-      confirmButton().click();
+      screen.getByRole('button', { name: 'I can make these 2' }).click();
     });
     expect(answerPoll).toHaveBeenCalledTimes(1);
     expect(answerPoll).toHaveBeenCalledWith('p1', { answers: { c1: 'yes', c2: 'no', c3: 'yes' } });
   });
 
-  it('says how many times you can make once confirmed, with a way back to editing', async () => {
-    answerPoll.mockResolvedValue(
-      poll({
-        members: [
-          {
-            uid: 'u-alice',
-            name: 'Alice',
-            answeredAt: '2026-10-01T10:00:00Z',
-            answers: { c1: 'yes', c2: 'no', c3: 'yes' },
-          },
-          {
-            uid: 'u-bob',
-            name: 'Bob',
-            answeredAt: '2026-10-01T11:00:00Z',
-            answers: { c1: 'yes', c2: 'yes', c3: 'yes' },
-          },
-          { uid: 'u-carol', name: 'Carol', answeredAt: null, answers: {} },
-        ],
-      }),
-    );
+  it('a second tap takes it back', () => {
     renderPage(poll());
-    yesButtons().forEach((b) => fireEvent.click(b));
+    fireEvent.click(cells()[1] as HTMLElement);
+    expect(screen.getByRole('button', { name: 'I can make this one' })).toBeTruthy();
+    fireEvent.click(cells()[1] as HTMLElement);
+    expect(screen.getByRole('button', { name: 'None of these work' })).toBeTruthy();
+  });
+
+  it('says how many times you can make once confirmed, with a way back to marking', async () => {
+    answerPoll.mockResolvedValue(poll({ members: twoAnswered() }));
+    renderPage(poll());
+    fireEvent.click(cells()[0] as HTMLElement);
+    fireEvent.click(cells()[2] as HTMLElement);
     await act(async () => {
-      confirmButton().click();
+      screen.getByRole('button', { name: 'I can make these 2' }).click();
     });
-    expect(await screen.findByText(/You can make 3 of 3\./)).toBeTruthy();
+    expect(await screen.findByText(/You can make 2 of 3\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /change answer/i }));
-    expect(confirmButton()).toBeTruthy();
+    // marking again starts from what was said
+    expect(screen.getByRole('button', { name: 'I can make these 2' })).toBeTruthy();
   });
 
   it('names exactly the members who have not answered', () => {
@@ -139,19 +144,27 @@ describe('PollPage', () => {
     expect(within(waiting).queryByText(/Alice/)).toBeNull();
   });
 
-  it('shows who said yes and who said no for each time', () => {
+  it('shows the time most can make, the earlier one on a tie; a tap shows another', () => {
     renderPage(poll({ me: 'u-alice' }));
-    expect(screen.getAllByText(/1 yes/)).toHaveLength(2);
+    // c1 and c3 both have one yes; c1 is earlier
+    expect(cells().map((c) => c.classList.contains('is-best'))).toEqual([true, false, false]);
+    expect(screen.getByText('Best so far')).toBeTruthy();
+    expect(screen.getByText('1 yes')).toBeTruthy();
+    fireEvent.click(cells()[1] as HTMLElement);
+    expect(screen.getByText('0 yes')).toBeTruthy();
     expect(screen.getByText('No: Alice')).toBeTruthy();
+    expect(screen.queryByText('Best so far')).toBeNull();
   });
 
-  it('marks the time most people can make, the earlier one on a tie', () => {
-    renderPage(poll({ me: 'u-alice' }));
-    const marks = screen.getAllByText('Best so far');
-    expect(marks).toHaveLength(1);
-    // c1 and c3 both have one yes; c1 is earlier
-    const rows = document.querySelectorAll('.poll-result');
-    expect(rows[0]?.contains(marks[0] as Node)).toBe(true);
+  it('lights the time everyone can make', () => {
+    const all = twoAnswered().map((m) => ({
+      ...m,
+      answeredAt: '2026-10-01T10:00:00Z',
+      answers: { c1: 'no', c2: 'no', c3: 'yes' } as Record<string, 'yes' | 'no'>,
+    }));
+    renderPage(poll({ me: 'u-alice', members: all }));
+    expect(cells().map((c) => c.classList.contains('is-lit'))).toEqual([false, false, true]);
+    expect(screen.getByText('Everyone can')).toBeTruthy();
   });
 
   it('does not call an all-no answer being in', () => {
@@ -175,32 +188,34 @@ describe('PollPage', () => {
   describe('organizer controls', () => {
     it('shows Lock and Cancel to the organizer while open', () => {
       renderPage(poll({ me: 'u-alice' }));
-      expect(screen.getAllByRole('button', { name: 'Lock this time' })).toHaveLength(3);
+      expect(screen.getAllByRole('button', { name: 'Lock this time' })).toHaveLength(1);
       expect(screen.getByRole('button', { name: 'Cancel poll' })).toBeTruthy();
     });
 
     it('hides them from everyone else', () => {
-      renderPage(poll({ me: 'u-bob' }));
+      renderPage(poll({ me: 'u-bob', members: twoAnswered() }));
       expect(screen.queryByRole('button', { name: 'Lock this time' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Cancel poll' })).toBeNull();
     });
 
-    it('hides them once the poll is locked, and marks the locked time', () => {
+    it('hides them once the poll is locked, and lights the locked time', () => {
       renderPage(poll({ me: 'u-alice', status: 'locked', lockedCandidateId: 'c2' }));
       expect(screen.queryByRole('button', { name: 'Lock this time' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Cancel poll' })).toBeNull();
       expect(screen.getAllByText('Locked')).toHaveLength(1);
-      expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+      expect(cells().map((c) => c.classList.contains('is-lit'))).toEqual([false, true, false]);
+      expect(screen.queryByRole('button', { name: /I can make|None of these work$/ })).toBeNull();
     });
 
-    it('locks the chosen time after a confirm dialog', async () => {
+    it('locks the tapped time after a confirm dialog', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true);
       lockPoll.mockResolvedValue(
         poll({ me: 'u-alice', status: 'locked', lockedCandidateId: 'c2' }),
       );
       renderPage(poll({ me: 'u-alice' }));
+      fireEvent.click(cells()[1] as HTMLElement);
       await act(async () => {
-        screen.getAllByRole('button', { name: 'Lock this time' })[1].click();
+        screen.getByRole('button', { name: 'Lock this time' }).click();
       });
       expect(lockPoll).toHaveBeenCalledWith('p1', { candidateId: 'c2' });
       await waitFor(() => expect(screen.getAllByText('Locked')).toHaveLength(1));
@@ -210,7 +225,7 @@ describe('PollPage', () => {
       vi.spyOn(window, 'confirm').mockReturnValue(false);
       renderPage(poll({ me: 'u-alice' }));
       await act(async () => {
-        screen.getAllByRole('button', { name: 'Lock this time' })[0].click();
+        screen.getByRole('button', { name: 'Lock this time' }).click();
       });
       expect(lockPoll).not.toHaveBeenCalled();
     });

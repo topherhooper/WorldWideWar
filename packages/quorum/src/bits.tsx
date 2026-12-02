@@ -52,7 +52,16 @@ function initials(name: string): string {
 export type Tone = 'yes' | 'maybe' | 'no' | 'wait';
 
 /** A person as a pill: a round face with their initials, in a colour that is always theirs. */
-export function Person({ name, tone = 'yes' }: { name: string; tone?: Tone }) {
+export function Person({
+  name,
+  tone = 'yes',
+  colour,
+}: {
+  name: string;
+  tone?: Tone;
+  /** Their colour on a poll's board; without it, one worked out from the name. */
+  colour?: string;
+}) {
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) % 997;
   return (
@@ -60,7 +69,7 @@ export function Person({ name, tone = 'yes' }: { name: string; tone?: Tone }) {
       <span
         className="face"
         aria-hidden="true"
-        style={{ background: FACE_COLOURS[hash % FACE_COLOURS.length] }}
+        style={{ background: colour ?? FACE_COLOURS[hash % FACE_COLOURS.length] }}
       >
         {initials(name)}
       </span>
