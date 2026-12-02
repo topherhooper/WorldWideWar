@@ -10,6 +10,7 @@ import {
   signInWithCustomToken,
   signInWithRedirect,
   signOut as fbSignOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 
@@ -81,6 +82,8 @@ interface AuthState {
   user: User | null | undefined;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Changes the name friends see, here and on every other topherhooper.com site. */
+  rename: (name: string) => Promise<void>;
 }
 
 /**
@@ -108,6 +111,8 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  // Firebase changes a user in place, so a rename needs its own reason to draw again.
+  const [, setRenames] = useState(0);
   useEffect(() => {
     // Signed out here but signed in on another topherhooper.com site (the front page, say):
     // trade the shared cookie for a custom token once, before showing the sign-in card. The
@@ -175,6 +180,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await endSharedSession();
       await disablePush().catch(() => undefined);
       await fbSignOut(auth);
+    },
+    rename: async (name) => {
+      const me = auth.currentUser;
+      if (me === null) throw new Error('not signed in');
+      await updateProfile(me, { displayName: name });
+      // The server reads the name out of the ID token, so get one that carries the new name.
+      await me.getIdToken(true);
+      setRenames((n) => n + 1);
     },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

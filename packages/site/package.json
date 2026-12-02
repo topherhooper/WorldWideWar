@@ -12,6 +12,7 @@
     "./time": "./src/time.ts",
     "./sites": "./src/sites.ts",
     "./nav": "./src/SiteNav.tsx",
+    "./account": "./src/Account.tsx",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {
