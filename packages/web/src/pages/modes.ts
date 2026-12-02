@@ -52,7 +52,7 @@ function warSteps(preset: GamePreset): string[] {
   return [
     preset.coop === true
       ? 'Everyone starts on one real map, on the same side: the United States, Europe or Tennessee. A catastrophe from history swallows the map from where it really began, and drives raiders ahead of it.'
-      : 'It is played on a real map: the United States, Europe or Tennessee. In the lobby everyone picks where they start.',
+      : 'It is played on a real map: the United States, Europe or Tennessee. In the lobby everyone picks where they start. Rivers and mountains are real too, and hard to attack across.',
     `A turn lasts ${often}. Any time in it, you place armies and give orders in secret. It takes a couple of minutes.`,
     secretStep(preset),
     'When the time is up, or once everyone has locked in, all the orders play out at once and a report says what happened.',

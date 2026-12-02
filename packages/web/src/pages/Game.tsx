@@ -213,11 +213,13 @@ function WarGame({
         />
         <p className="muted hint map-key">
           Number = armies stationed there · ★ = capital · a gold skyline = a city, worth an extra
-          army a turn · gold outline = yours · grey = neutral garrisons that defend and grow over
-          time · ⚓ = sea-lane port (select it to see the route it connects) · heavy seams divide
-          regions · beaded ridges are impassable — bordering lands you cannot march across · hatched
-          land is taken by {view.map.catastrophe?.name.replace(/^The /, 'the ') ?? 'the storm'} when
-          this turn resolves · water is land it has already taken.
+          army a turn · a blue line or a row of peaks on a border = a river or mountains, where an
+          attack across loses a quarter of its strength · gold outline = yours · grey = neutral
+          garrisons that defend and grow over time · ⚓ = sea-lane port (select it to see the route
+          it connects) · heavy seams divide regions · beaded ridges are impassable — bordering lands
+          you cannot march across · hatched land is taken by{' '}
+          {view.map.catastrophe?.name.replace(/^The /, 'the ') ?? 'the storm'} when this turn
+          resolves · water is land it has already taken.
         </p>
         <HowToWin view={view} state={state} map={view.map} />
         <HowCombatWorks

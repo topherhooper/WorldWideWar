@@ -21,7 +21,7 @@
  * independent of one another.
  */
 
-import { CAPITAL_DEFENCE_BONUS } from './constants.js';
+import { BARRIER_COST_ONE_IN, CAPITAL_DEFENCE_BONUS } from './constants.js';
 import { applyPactRecord, resolvePacts } from './contest/pact.js';
 import { applyTiersRecord, resolveTiers } from './contest/tiers.js';
 import { topicForTurn } from './contest/topics.js';
@@ -293,9 +293,26 @@ export function resolveTurn(
   }
 
   // ── Phase 8 — effective strengths, then independent battles ──────────────
+  // Borders with a river or a mountain range along them: crossing one to attack costs strength.
+  const barriers = new Set(
+    map.edges.filter((edge) => edge.barrier !== undefined).map((edge) => `${edge.a}-${edge.b}`),
+  );
+  const crossesBarrier = (from: TerritoryId, to: TerritoryId): boolean =>
+    barriers.has(from < to ? `${from}-${to}` : `${to}-${from}`);
+
   for (const [territory, table] of sides) {
     for (const side of table.values()) {
       let effective = side.armies;
+
+      // Each column that had to cross water or high ground arrives a quarter weaker. Whoever
+      // already stands there, defending, is on the right side of it.
+      if (!side.isDefender) {
+        for (const column of side.incoming) {
+          if (crossesBarrier(column.from, territory)) {
+            effective -= Math.floor(column.count / BARRIER_COST_ONE_IN);
+          }
+        }
+      }
 
       if (side.isDefender && side.slot !== null) {
         if (state.capital[side.slot] === territory && side.stationary >= 1) {

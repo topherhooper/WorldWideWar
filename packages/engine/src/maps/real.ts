@@ -191,6 +191,77 @@ const CITIES: Record<string, Record<string, string>> = {
 };
 
 /**
+ * The rivers and mountain ranges that run along borders, by the two places they divide. An
+ * attack across one arrives weaker (resolve.ts), so real geography makes real front lines:
+ * the Mississippi is a moat, and Italy sits behind the Alps.
+ *
+ * Only borders the river or range really follows. A pair that turns out not to share a border
+ * on the map stops the map being built, so a slip of memory here is caught, not played.
+ */
+const BARRIERS: Record<string, { river: [string, string][]; mountain: [string, string][] }> = {
+  us: {
+    river: [
+      // The Mississippi
+      ['Minnesota', 'Wisconsin'],
+      ['Iowa', 'Wisconsin'],
+      ['Iowa', 'Illinois'],
+      ['Missouri', 'Illinois'],
+      ['Missouri', 'Kentucky'],
+      ['Missouri', 'Tennessee'],
+      ['Arkansas', 'Tennessee'],
+      ['Arkansas', 'Mississippi'],
+      ['Louisiana', 'Mississippi'],
+      // The Ohio
+      ['Ohio', 'Kentucky'],
+      ['Ohio', 'West Virginia'],
+      ['Indiana', 'Kentucky'],
+      ['Illinois', 'Kentucky'],
+      // The Missouri, the Columbia, the Colorado
+      ['Nebraska', 'Iowa'],
+      ['Nebraska', 'Missouri'],
+      ['Washington', 'Oregon'],
+      ['Arizona', 'California'],
+      ['Arizona', 'Nevada'],
+    ],
+    mountain: [
+      // The Appalachians, the Bitterroots, the Sierra Nevada
+      ['Virginia', 'West Virginia'],
+      ['North Carolina', 'Tennessee'],
+      ['Kentucky', 'Virginia'],
+      ['Idaho', 'Montana'],
+      ['California', 'Nevada'],
+    ],
+  },
+  europe: {
+    river: [
+      // The Rhine, the Oder, the Danube
+      ['France', 'Germany'],
+      ['Germany', 'Poland'],
+      ['Romania', 'Bulgaria'],
+    ],
+    mountain: [
+      // The Pyrenees, the Alps, the Scandinavian mountains, the Tatras
+      ['France', 'Spain'],
+      ['France', 'Italy'],
+      ['Switzerland', 'Italy'],
+      ['Austria', 'Italy'],
+      ['Norway', 'Sweden'],
+      ['Poland', 'Slovakia'],
+    ],
+  },
+  tennessee: {
+    river: [
+      // The Tennessee River, between West and Middle Tennessee
+      ['Henry', 'Stewart'],
+      ['Benton', 'Houston'],
+      ['Benton', 'Humphreys'],
+      ['Decatur', 'Perry'],
+    ],
+    mountain: [],
+  },
+};
+
+/**
  * What can happen to each map. Every one is a real event, begins where it really began, and
  * is old enough to be history: nothing here is in living memory. The line says what happened
  * and no more; where a number or a date is given it is one the record agrees on.
@@ -373,6 +444,20 @@ export function realMap(mapId: string, playerCount: number, seed: string): Gener
     b,
     kind: sea === 1 ? 'sea' : 'land',
   }));
+  const nameToId = new Map(data.territories.map((t, id) => [t.n, id]));
+  for (const kind of ['river', 'mountain'] as const) {
+    for (const [one, other] of BARRIERS[mapId]?.[kind] ?? []) {
+      const a = nameToId.get(one);
+      const b = nameToId.get(other);
+      const edge = edges.find(
+        (e) => e.kind === 'land' && ((e.a === a && e.b === b) || (e.a === b && e.b === a)),
+      );
+      if (edge === undefined) {
+        throw new Error(`${one} and ${other} do not share a border for a ${kind} to run along`);
+      }
+      edge.barrier = kind;
+    }
+  }
   const adjacency = buildAdjacency(data.territories.length, edges);
   // Which catastrophe this game gets, by its seed: the lobby shows it before anyone picks.
   const drawn = substream(seed, 'catastrophe').pick(CATASTROPHES[mapId] ?? []);

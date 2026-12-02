@@ -59,6 +59,11 @@ export const CAPTURED_CAPITAL_INCOME = 1;
 // Five, not ten. The game is played once or twice a day in a group chat, so a
 // 25-turn match is a month of real time and the table loses the thread long
 // before the storm does. Short games are the format, not a variant of it.
+/**
+ * Attacking across a river or a mountain range costs one army's strength in every this many
+ * sent: four attack as three, eight as six. The defender is not affected.
+ */
+export const BARRIER_COST_ONE_IN = 4;
 /** What holding a city adds to income each turn, on a map that has them. */
 export const CITY_INCOME = 1;
 export const MIN_TURN_CAP = 5;

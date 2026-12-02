@@ -3,6 +3,7 @@ import { HIDDEN_ARMIES, waveCollapsingOn } from '@www/engine';
 import type { GameState, GeneratedMap, RuleConfig, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
+import { Barriers } from './Barriers.js';
 import { CITY_MARK, mapFrame, outlines, useOpenOn } from './mapFrame.js';
 
 interface Props {
@@ -291,6 +292,8 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
             />
           </g>
         ))}
+
+        <Barriers map={map} frame={frame} />
 
         {activeLanes.map((e, i) => (
           <path

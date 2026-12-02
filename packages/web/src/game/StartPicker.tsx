@@ -3,6 +3,7 @@ import { MAX_START_CHOICES, REAL_MAPS, realMap } from '@www/engine';
 import type { GeneratedMap, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
+import { Barriers } from './Barriers.js';
 import { CITY_MARK, mapFrame, outlines, useOpenOn } from './mapFrame.js';
 
 const INK = '#2a1c3d';
@@ -189,6 +190,8 @@ export function StartPicker({
             </g>
           );
         })}
+
+        <Barriers map={map} frame={frame} />
 
         {/* Cities, so a start can be chosen for one. */}
         <g pointerEvents="none" aria-hidden="true">
