@@ -130,6 +130,9 @@ export async function resolveGameTurn(
     });
     tx.set(reportsCol(db, gameId).doc(String(expectedTurn)), {
       reportJson: canonicalJson(report),
+      // Who held what once the turn was over: what the replay of a finished game draws.
+      owner: next.owner,
+      collapsed: next.collapsed,
     });
     return { report, finished, game };
   });

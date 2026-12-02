@@ -580,9 +580,108 @@
 .paper-fold {
   border-radius: 999px;
 }
+/* ── a finished game, played back ── */
+.replay {
+  width: 100%;
+  padding: 1rem 1rem 1.1rem;
+  border-radius: 18px;
+  background: #2a1c3d;
+  color: #fff;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.replay.is-loading {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+.replay-turn {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffcf5c;
+}
+.replay-headline {
+  margin: 0.15rem 0 0.7rem;
+  min-height: 2.2em;
+  font-size: clamp(1.4rem, 5.5vw, 2.3rem);
+  text-wrap: balance;
+  animation: replay-in 0.35s ease-out;
+}
+@keyframes replay-in {
+  from {
+    opacity: 0;
+    translate: 0 0.4rem;
+  }
+}
+.replay-map {
+  border-radius: 12px;
+  background: #b7dbe2;
+}
+.replay-map polygon {
+  transition: fill 0.6s ease;
+}
+.replay-share {
+  display: flex;
+  height: 1.9rem;
+  margin: 0.7rem 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.replay-share span {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: flex-grow 0.6s ease;
+}
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.replay-controls input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  accent-color: #ffcf5c;
+}
+.replay-controls button {
+  border-radius: 999px;
+}
+.replay-play {
+  min-width: 7.5rem;
+  border: none;
+  background: #ffcf5c;
+  color: #2a1c3d;
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay-headline {
+    animation: none;
+  }
+  .replay-map polygon,
+  .replay-share span {
+    transition: none;
+  }
+}
 /* In the side column of a finished game the paper sits straight. */
 .side .paper {
   transform: none;
+}
+.side .paper-name {
+  font-size: 1.5rem;
+}
+.side .paper-headline {
+  font-size: 1.9rem;
+}
+.side .paper-columns {
+  columns: 1;
 }
 
 .report-list {

@@ -13,6 +13,7 @@ import { DeleteGame } from '../game/DeleteGame.js';
 import { ResolveNow } from '../game/ResolveNow.js';
 import { OrdersPanel, type EntryMode } from '../game/OrdersPanel.js';
 import { TiersPanel, emptyTiers } from '../game/TiersPanel.js';
+import { Replay } from '../game/Replay.js';
 import { ReportView } from '../game/ReportView.js';
 import { useGame, type UseGame } from '../useGame.js';
 import { PartyGame } from '../party/PartyGame.js';
@@ -184,6 +185,12 @@ function WarGame({
 
   return (
     <main className="game-layout">
+      {/* A finished game opens on its replay: the whole war, played back. */}
+      {finished && (
+        <div className="paper-wrap">
+          <Replay view={view} />
+        </div>
+      )}
       {showReport && !finished && view.latestReport !== null && (
         <div className="paper-wrap">
           <ReportView view={view} map={view.map} report={view.latestReport} />
