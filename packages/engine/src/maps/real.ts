@@ -28,9 +28,9 @@ import type {
   Territory,
   TerritoryId,
 } from '../types.js';
-import europeJson from './data/europe.js';
-import tennesseeJson from './data/tennessee.js';
-import usJson from './data/us.js';
+import europeJson from './atlas/europe.js';
+import tennesseeJson from './atlas/tennessee.js';
+import usJson from './atlas/us.js';
 
 /** One map as scripts/realmaps.mjs writes it: short keys, flat coordinate lists. */
 interface RealMapData {
