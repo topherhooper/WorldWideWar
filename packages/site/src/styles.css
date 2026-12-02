@@ -378,6 +378,35 @@ select {
   color: var(--accent-ink);
 }
 
+/* On a phone, who is signed in sits beside the name and the links get the row under them,
+   as on the garden. Change the garden's and the front page's copy of this with it. */
+@media (max-width: 560px) {
+  .topbar {
+    gap: 0.5rem;
+  }
+  .topbar .brand {
+    order: 1;
+  }
+  .topbar-user {
+    order: 2;
+    margin-left: auto;
+    padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+    font-size: 0.8rem;
+    gap: 0.4rem;
+    max-width: 62%;
+  }
+  .topbar-user button {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.8rem;
+  }
+  .site-links {
+    order: 3;
+    width: 100%;
+    margin-right: 0;
+    justify-content: space-between;
+  }
+}
+
 /* What is over, folded under what is live: finished games on Play, past invites on Quorum. */
 .finished-games {
   margin-top: 0.75rem;
