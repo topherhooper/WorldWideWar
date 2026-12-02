@@ -5,6 +5,7 @@ import { TIERS_LIST_SIZE, normalizeTiersList } from '@www/engine';
 import { api, ApiError } from '../api.js';
 import { DeleteGame } from '../game/DeleteGame.js';
 import { GameSetup } from '../game/GameSetup.js';
+import { LobbyInvite } from '../LobbyInvite.js';
 import { playerColor } from '../format.js';
 
 const TIER_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -46,6 +47,11 @@ export function Lobby({ view, onChanged }: Props) {
         Lobby — {view.playerCount - openSeats}/{view.playerCount} seated
       </h2>
       <GameSetup view={view} onChanged={onChanged} />
+      <LobbyInvite
+        gameId={view.id}
+        isHost={view.mySlot === 0}
+        seated={view.seats.filter((s) => s.taken).map((s) => s.name)}
+      />
       <ul className="seat-list">
         {view.seats.map((seat) => (
           <li key={seat.slot} className="seat">

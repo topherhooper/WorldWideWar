@@ -3,6 +3,7 @@ import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 
 import type {
   CreateInviteRequest,
+  GameInviteView,
   InviteAnswer,
   InviteHostView,
   InvitePublicView,
@@ -13,9 +14,14 @@ import type {
 import { HttpError, type AuthedUser } from './games.js';
 import type { Mailer } from './mailer.js';
 import {
+  games,
   invites,
+  isPartyDoc,
+  isSacreDoc,
+  parseParty,
   polls,
   usersCol,
+  type GameDoc,
   type InviteDoc,
   type InviteGuest,
   type PollDoc,
@@ -43,6 +49,35 @@ export interface InviteMail {
   mailer: Mailer;
   /** Where Quorum is served, for the link in the mail. No trailing slash. */
   quorumUrl: string;
+  /** Where Play is served, for the link to a game's lobby. Absent, the mail leaves it out. */
+  playUrl?: string;
+}
+
+/** What each game is called in an invitation. The web apps keep their own, fuller copies. */
+export function gameName(game: NonNullable<InviteDoc['game']>): string {
+  if (game.kind === 'party') {
+    return game.mode === 'together' ? 'Bedtime Mystery' : 'Dinner Party Mystery';
+  }
+  return game.kind === 'cards' ? 'S.A.C.R.E. Bleu!' : 'a map game';
+}
+
+/** The game a host may attach to an invite: one that exists and that they made. */
+async function hostedGame(
+  db: Firestore,
+  gameId: string,
+  user: AuthedUser,
+): Promise<NonNullable<InviteDoc['game']>> {
+  const snap = await games(db).doc(gameId).get();
+  if (!snap.exists) throw new HttpError(404, 'game not found');
+  const game = snap.data() as GameDoc;
+  if (game.createdBy !== user.uid) {
+    throw new HttpError(403, 'only the host can invite people to a game');
+  }
+  if (isPartyDoc(game)) {
+    return { id: gameId, kind: 'party', mode: parseParty(game)?.mode ?? 'traitor', presetId: null };
+  }
+  if (isSacreDoc(game)) return { id: gameId, kind: 'cards', mode: null, presetId: null };
+  return { id: gameId, kind: 'war', mode: null, presetId: game.presetId ?? null };
 }
 
 function text(value: unknown, max: number, what: string): string {
@@ -95,6 +130,7 @@ function toPublic(id: string, doc: InviteDoc, mine: InviteGuest | null): InviteP
     note: doc.note,
     coming: names('yes'),
     maybe: names('maybe'),
+    game: doc.game ?? null,
     you:
       mine === null || mine.answer === null
         ? null
@@ -120,6 +156,11 @@ export async function createInvite(
   let endsAt: Date | null;
   const guests: Record<string, InviteGuest> = {};
   let fromPollId: string | null = null;
+  // Checked before anything is written, so a guest of a game cannot hang an invite on it.
+  const game =
+    typeof req?.forGameId === 'string' && req.forGameId !== ''
+      ? await hostedGame(db, req.forGameId, user)
+      : null;
 
   if (typeof req?.fromPollId === 'string' && req.fromPollId !== '') {
     const snap = await polls(db).doc(req.fromPollId).get();
@@ -186,6 +227,7 @@ export async function createInvite(
     where,
     note,
     fromPollId,
+    ...(game !== null ? { game } : {}),
     guests,
     memberUids: Object.keys(guests),
   };
@@ -319,6 +361,7 @@ export function confirmationMail(
   to: string,
   answer: InviteAnswer,
   quorumUrl: string,
+  playUrl?: string,
 ): {
   to: string;
   subject: string;
@@ -340,6 +383,12 @@ export function confirmationMail(
   const when = `${day} at ${time}${until}`;
   const link = `${quorumUrl}/i/${inviteId}`;
   const calendar = answer === 'no' ? null : calendarLink(invite, link);
+  // For a game night, the way to the table: only for someone who might come.
+  const played = invite.game != null ? gameName(invite.game) : '';
+  const seat =
+    invite.game != null && answer !== 'no' && playUrl !== undefined
+      ? `${playUrl}/g/${invite.game.id}`
+      : null;
   // The date is in the subject so the mail is findable later by searching for the day.
   const subject = `${SAID[answer]}: ${invite.title} (${fmt({ weekday: 'short', month: 'short', day: 'numeric' }, start)})`;
   const why = `You got this because someone answered this invite with your email address. If that wasn't you, ignore it.`;
@@ -351,6 +400,9 @@ export function confirmationMail(
     ...(invite.where !== '' ? [`Where: ${invite.where}`] : []),
     `Host: ${invite.hostName}`,
     ...(invite.note !== '' ? ['', invite.note] : []),
+    ...(seat !== null
+      ? ['', `We are playing ${played}. Take your seat before the night: ${seat}`]
+      : []),
     '',
     `Change your answer or see who's coming: ${link}`,
     ...(calendar !== null ? [`Add it to Google Calendar: ${calendar}`] : []),
@@ -384,6 +436,7 @@ export function confirmationMail(
     </td></tr>
     <tr><td align="center" style="padding:6px 28px 30px;">
       <a href="${html(link)}" style="${button}background:#5e367c;color:#ffffff;">See who's coming or change your answer</a>
+      ${seat !== null ? `<div style="padding-top:14px;font-size:15px;">We are playing <b>${html(played)}</b>. <a href="${html(seat)}" style="color:#5e367c;font-weight:bold;">Take your seat</a> before the night.</div>` : ''}
       ${calendar !== null ? `<div style="padding-top:14px;"><a href="${html(calendar)}" style="color:#5e367c;font-weight:bold;font-size:14px;">Add to Google Calendar</a></div>` : ''}
     </td></tr>
   </table>
@@ -468,11 +521,28 @@ export async function rsvpInvite(
     return { doc: invite, guest: me };
   });
   try {
-    await mail.mailer.send(confirmationMail(inviteId, doc, email, answer, mail.quorumUrl));
+    await mail.mailer.send(
+      confirmationMail(inviteId, doc, email, answer, mail.quorumUrl, mail.playUrl),
+    );
   } catch (err) {
     console.error('[invite] confirmation mail failed:', err);
   }
   return { token, invite: toPublic(inviteId, doc, guest) };
+}
+
+/**
+ * The invite a game's lobby should show: the newest one that is still open. Anyone signed in
+ * may ask, because the lobby link is already what lets them see the game, and what comes back
+ * is only an id for the public invite page.
+ */
+export async function inviteForGame(db: Firestore, gameId: string): Promise<GameInviteView> {
+  // One equality on a map field, sorted in memory: no composite index.
+  const snap = await invites(db).where('game.id', '==', gameId).get();
+  const open = snap.docs
+    .map((d) => ({ id: d.id, doc: d.data() as InviteDoc }))
+    .filter((x) => x.doc.status === 'open')
+    .sort((a, b) => b.doc.createdAt.toMillis() - a.doc.createdAt.toMillis());
+  return { inviteId: open[0]?.id ?? null };
 }
 
 /** The host's view: everyone, with the contact details they left. */

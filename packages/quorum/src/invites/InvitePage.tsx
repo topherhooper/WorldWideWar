@@ -10,6 +10,7 @@ import type {
 import { useAuth } from '@www/site/auth';
 import { api } from '../api.js';
 import { Person } from '../bits.js';
+import { describeGame, lobbyUrl } from './game.js';
 import { calendarLink, InviteFace } from './InviteFace.js';
 
 const CHOICES: { answer: InviteAnswer; label: string }[] = [
@@ -201,6 +202,7 @@ export function InvitePage() {
         endsAt={view.endsAt}
         where={view.where}
         note={view.note}
+        game={view.game ?? null}
       >
         {view.status !== 'open' && <p className="error">This one is cancelled.</p>}
         {view.status === 'open' && over && <p className="muted">This one has been and gone.</p>}
@@ -262,6 +264,28 @@ export function InvitePage() {
             )}
           </>
         )}
+        {/* The step after "yes" on a game night: a seat at the table, on Play. */}
+        {open &&
+          view.game != null &&
+          (host !== null || (view.you !== null && view.you.answer !== 'no')) && (
+            <div className="invite-seat">
+              <strong>{host !== null ? 'Your lobby' : 'One more thing: your seat'}</strong>
+              <p>
+                {host !== null
+                  ? 'Seat people, set the pace and start it from the lobby.'
+                  : `${describeGame(view.game).name} needs to know who is at the table. Take your seat any time before the night; it asks you to sign in with Google once.`}
+              </p>
+              <a className="invite-seat-go" href={lobbyUrl(view.game)}>
+                {host !== null ? 'Open the lobby' : 'Take my seat'}
+              </a>
+              {host === null && (
+                <p className="muted">
+                  No Google account, or bringing kids? Tell {view.hostName}: they can seat you on
+                  their phone.
+                </p>
+              )}
+            </div>
+          )}
         {error !== null && <p className="error">{error}</p>}
         <p className="invite-acts">
           <button type="button" onClick={() => void share()}>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SacreAction, SacreGameView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
+import { LobbyInvite } from '../LobbyInvite.js';
 import { DeleteGame } from '../game/DeleteGame.js';
 import { useNow } from '@www/site/time';
 import { SacreTable } from './SacreTable.js';
@@ -66,6 +67,11 @@ export function SacreGame({
               Everyone plays at the same table at the same time — share this page&rsquo;s link and
               take a seat. {taken} of {view.maxSeats} seated.
             </p>
+            <LobbyInvite
+              gameId={view.id}
+              isHost={view.isHost}
+              seated={view.seats.map((s) => s.name).filter((n) => n !== '')}
+            />
             <ol className="sacre-seats">
               {view.seats.map((seat) => (
                 <li key={seat.slot} className="sacre-seat">

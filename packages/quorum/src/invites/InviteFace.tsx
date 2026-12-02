@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
+import type { InviteGameView } from '@www/server/api-types';
 
 import { DayLeaf, daysAway } from '../bits.js';
+import { describeGame } from './game.js';
 import { formatWhen } from './when.js';
 
 /**
  * The invitation card itself: who, what, the day as a calendar leaf, when, where and the
  * note. The invite page puts the answer buttons inside it; the new-invite form shows it as
- * what is about to be sent, where a missing time is simply not drawn yet.
+ * what is about to be sent, where a missing time is simply not drawn yet. An invite made
+ * from a game on Play also carries a ticket saying what will be played.
  */
 export function InviteFace({
   hostName,
@@ -15,6 +18,7 @@ export function InviteFace({
   endsAt,
   where,
   note,
+  game,
   children,
 }: {
   hostName: string;
@@ -23,11 +27,15 @@ export function InviteFace({
   endsAt?: string | null;
   where: string;
   note: string;
+  game?: InviteGameView | null;
   children?: ReactNode;
 }) {
+  const played = game != null ? describeGame(game) : null;
   return (
     <article className="invite">
-      <p className="invite-from">{hostName} is having people over</p>
+      <p className="invite-from">
+        {hostName} is having people over{played !== null && ' for a game'}
+      </p>
       <h1>{title}</h1>
       <div className="invite-day">
         <DayLeaf iso={startsAt} big />
@@ -48,6 +56,14 @@ export function InviteFace({
         )}
       </dl>
       {note !== '' && <p className="invite-note">{note}</p>}
+      {played !== null && (
+        <aside className="invite-game" aria-label="The game">
+          <span className="invite-game-tag">We&rsquo;re playing</span>
+          <strong>{played.name}</strong>
+          <p>{played.blurb}</p>
+          <p className="invite-game-bring">{played.bring}</p>
+        </aside>
+      )}
       {children}
     </article>
   );

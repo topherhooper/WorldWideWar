@@ -2,8 +2,11 @@ import type {
   AnyGameView,
   CreateGameRequest,
   Dependent,
+  GameInviteView,
   GameSummaryView,
   GameView,
+  InviteHostView,
+  InvitePublicView,
   NotifyPrefs,
   PartyGameView,
   SacreGameView,
@@ -51,6 +54,11 @@ export const api = {
   /** Deal, score, advertise, cycle, return, exchange, respond and pass. */
   sacreAct: (id: string, action: SacreAction) =>
     apiFetch<SacreGameView>('POST', `/api/games/${id}/cards/act`, { action }),
+  /** The Quorum invite made for this game, for the lobby to show. */
+  gameInvite: (id: string) => apiFetch<GameInviteView>('GET', `/api/games/${id}/invite`),
+  invitePublic: (id: string) => apiFetch<InvitePublicView>('GET', `/api/invites/${id}/public`),
+  /** Host only: the guests with the contact details they left. */
+  inviteHost: (id: string) => apiFetch<InviteHostView>('GET', `/api/invites/${id}`),
   getPrefs: () => apiFetch<NotifyPrefs>('GET', '/api/prefs'),
   updatePrefs: (patch: UpdatePrefsRequest) => apiFetch<NotifyPrefs>('PUT', '/api/prefs', patch),
 };
