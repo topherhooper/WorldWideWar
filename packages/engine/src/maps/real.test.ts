@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { bfsDistances, isConnected } from '../graph.js';
 import { validateStructure } from '../mapgen/validate.js';
+import { rulesFor } from '../constants.js';
+import { cityIncomeFor, computeIncome } from '../income.js';
+import { createInitialState } from '../setup.js';
 import { playBotGame } from '../simulate.js';
 import { assignStarts, draftOrder, pickProblem, REAL_MAPS, realMap, realMapInfo } from './real.js';
 
@@ -154,6 +157,57 @@ describe('the real maps', () => {
       });
     });
   }
+});
+
+describe('cities', () => {
+  it('stand where they really are, about a quarter of each map', () => {
+    for (const info of REAL_MAPS) {
+      const map = realMap(info.id, info.minPlayers, 'cities');
+      const cities = map.cities ?? [];
+      expect(cities.length).toBeGreaterThanOrEqual(10);
+      expect(cities.length).toBeLessThanOrEqual(info.territories / 3);
+      expect(new Set(cities.map((c) => c.territory)).size).toBe(cities.length);
+    }
+    const us = realMap('us', 4, 'cities');
+    expect(us.cities?.find((c) => c.name === 'Nashville')?.territory).toBe(idOf(us, 'Tennessee'));
+    const tn = realMap('tennessee', 4, 'cities');
+    expect(tn.cities?.find((c) => c.name === 'Nashville')?.territory).toBe(idOf(tn, 'Davidson'));
+    const europe = realMap('europe', 4, 'cities');
+    expect(europe.cities?.find((c) => c.name === 'Paris')?.territory).toBe(idOf(europe, 'France'));
+  });
+
+  it('pay whoever holds them, cost more to take, and pay nobody once they are gone', () => {
+    const map = realMap('us', 2, 'city-income');
+    const rules = rulesFor(2);
+    const state = createInitialState(map, rules);
+    const city = (map.cities ?? []).find((c) => state.owner[c.territory] === null);
+    if (city === undefined) throw new Error('every city is a start');
+    // A neutral city is garrisoned one stronger than the land around it would be.
+    const plain = { ...map, cities: [] };
+    const without = assignStarts(
+      plain,
+      map.starts.map((s) => s.capital),
+      'city-income',
+    );
+    expect(map.neutralGarrisons[city.territory]).toBe(
+      (without.neutralGarrisons[city.territory] as number) + 1,
+    );
+
+    const before = computeIncome(state, map, 0, rules);
+    expect(cityIncomeFor(state, map, 0)).toBe(
+      (map.cities ?? []).filter((c) => state.owner[c.territory] === 0).length,
+    );
+    state.owner[city.territory] = 0;
+    expect(computeIncome(state, map, 0, rules)).toBeGreaterThanOrEqual(before + 1);
+    expect(cityIncomeFor(state, map, 1)).toBe(
+      (map.cities ?? []).filter((c) => state.owner[c.territory] === 1).length,
+    );
+    const held = cityIncomeFor(state, map, 0);
+    state.collapsed[city.territory] = true;
+    expect(cityIncomeFor(state, map, 0)).toBe(held - 1);
+    // A made-up world has none, and nothing changes there.
+    expect(cityIncomeFor(state, { ...map, cities: [] }, 0)).toBe(0);
+  });
 });
 
 describe('picking where you start', () => {

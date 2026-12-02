@@ -5,7 +5,12 @@
  * see supply.ts for why that matters more than any other economic rule here.
  */
 
-import { BASE_INCOME, CAPTURED_CAPITAL_INCOME, TERRITORIES_PER_INCOME } from './constants.js';
+import {
+  BASE_INCOME,
+  CAPTURED_CAPITAL_INCOME,
+  CITY_INCOME,
+  TERRITORIES_PER_INCOME,
+} from './constants.js';
 import { suppliedCount } from './supply.js';
 import type { GameState, GeneratedMap, RuleConfig, Slot } from './types.js';
 
@@ -29,6 +34,8 @@ export function computeIncome(
   }
 
   income += regionBonusFor(state, map, slot);
+  // Cities pay through a cold snap, like regions: they are held ground, not the war economy.
+  income += cityIncomeFor(state, map, slot);
 
   // Holding someone else's capital pays, so a decapitation is worth attempting
   // even when the territory itself is not especially valuable.
@@ -43,6 +50,18 @@ export function computeIncome(
   income += state.pendingBonusIncome[slot];
 
   return Math.max(0, income);
+}
+
+/**
+ * What the cities a slot holds pay. A real map marks a dozen of its places as cities; holding
+ * Nashville is worth more than holding empty land. A city the catastrophe has taken pays nobody.
+ */
+export function cityIncomeFor(state: GameState, map: GeneratedMap, slot: Slot): number {
+  let held = 0;
+  for (const city of map.cities ?? []) {
+    if (state.owner[city.territory] === slot && !state.collapsed[city.territory]) held++;
+  }
+  return held * CITY_INCOME;
 }
 
 /** Sum of bonuses for regions the slot holds in full. */

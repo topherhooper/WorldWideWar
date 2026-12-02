@@ -144,6 +144,53 @@ function graphCentre(adjacency: readonly number[][]): { centre: number; depth: n
 }
 
 /**
+ * The cities on each map, by the territory they stand in. About a quarter of a map's places:
+ * enough that every part of the map has one worth reaching for, few enough that they matter.
+ */
+const CITIES: Record<string, Record<string, string>> = {
+  us: {
+    'New York': 'New York',
+    California: 'Los Angeles',
+    Illinois: 'Chicago',
+    Texas: 'Houston',
+    Georgia: 'Atlanta',
+    Tennessee: 'Nashville',
+    Louisiana: 'New Orleans',
+    Washington: 'Seattle',
+    Colorado: 'Denver',
+    Massachusetts: 'Boston',
+    Maryland: 'Washington, D.C.',
+    Florida: 'Miami',
+  },
+  europe: {
+    France: 'Paris',
+    'United Kingdom': 'London',
+    Germany: 'Berlin',
+    Italy: 'Rome',
+    Spain: 'Madrid',
+    Russia: 'Moscow',
+    Turkey: 'Istanbul',
+    Poland: 'Warsaw',
+    Sweden: 'Stockholm',
+    Austria: 'Vienna',
+    Greece: 'Athens',
+    Ukraine: 'Kyiv',
+  },
+  tennessee: {
+    Shelby: 'Memphis',
+    Davidson: 'Nashville',
+    Knox: 'Knoxville',
+    Hamilton: 'Chattanooga',
+    Montgomery: 'Clarksville',
+    Madison: 'Jackson',
+    Rutherford: 'Murfreesboro',
+    Washington: 'Johnson City',
+    Sullivan: 'Kingsport',
+    Putnam: 'Cookeville',
+  },
+};
+
+/**
  * What can happen to each map. Every one is a real event, begins where it really began, and
  * is old enough to be history: nothing here is in living memory. The line says what happened
  * and no more; where a number or a date is given it is one the record agrees on.
@@ -337,6 +384,11 @@ export function realMap(mapId: string, playerCount: number, seed: string): Gener
     return id;
   });
   const waves = spreadWaves(adjacency, origins);
+  const cities = Object.entries(CITIES[mapId] ?? {}).map(([place, name]) => {
+    const territory = idByName.get(place);
+    if (territory === undefined) throw new Error(`${name} is in ${place}, which is not on the map`);
+    return { territory, name };
+  });
   const waveOf = new Array<number>(data.territories.length).fill(-1);
   waves.forEach((wave, index) => {
     for (const id of wave) waveOf[id] = index;
@@ -378,6 +430,7 @@ export function realMap(mapId: string, playerCount: number, seed: string): Gener
     adjacency,
     mapId,
     box: data.box,
+    cities,
     catastrophe: { id: drawn.id, name: drawn.name, year: drawn.year, line: drawn.line, origins },
   };
   return assignStarts(map, [], seed);
@@ -475,12 +528,17 @@ export function assignStarts(
   });
 
   const { centre } = graphCentre(adjacency);
+  const cityAt = new Set((map.cities ?? []).map((city) => city.territory));
   const neutralGarrisons: Record<TerritoryId, number> = {};
   for (let id = 0; id < count; id++) {
     if (claimed.has(id)) continue;
-    // The middle and well-connected crossroads cost more to take, as on the made-up maps.
+    // The middle and well-connected crossroads cost more to take, as on the made-up maps,
+    // and so does a city: what is worth more is harder to get.
     neutralGarrisons[id] =
-      2 + (id === centre ? 1 : 0) + ((adjacency[id] ?? []).length >= 5 ? 1 : 0);
+      2 +
+      (id === centre ? 1 : 0) +
+      ((adjacency[id] ?? []).length >= 5 ? 1 : 0) +
+      (cityAt.has(id) ? 1 : 0);
   }
   return { ...map, starts, neutralGarrisons };
 }

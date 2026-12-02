@@ -76,7 +76,7 @@ export function Lobby({ view, onChanged }: Props) {
               ? 'Where everyone wants to start'
               : view.myChoices.length === 0
                 ? 'Where do you want to start?'
-                : `You want ${view.map.territories[view.myChoices[0] as number]?.name ?? ''}`}
+                : `Your start: ${view.map.territories[view.myChoices[0] as number]?.name ?? ''}`}
           </h3>
           {/* Who is served first if two want the same place: the seats, in a row. */}
           <ol className="draft-order" aria-label="Who gets first pick if two want the same place">

@@ -77,6 +77,11 @@ export interface GeneratedMap {
   /** Which real map this is (maps/real.ts). Absent on a made-up world. */
   mapId?: string;
   /**
+   * The cities on a real map, each in the territory it stands in. Holding one pays (see
+   * income.ts) and its garrison is stronger. Absent on a made-up world and on older maps.
+   */
+  cities?: { territory: TerritoryId; name: string }[];
+  /**
    * What takes the land on this map, and from where: a real catastrophe, drawn for the game
    * when the map is made. Absent on a made-up world and on real maps made before 2026-12-02,
    * where it is a nameless storm from the edges.
