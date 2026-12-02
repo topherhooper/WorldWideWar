@@ -472,7 +472,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
       await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
       const text = mailer.sent[0].text;
       expect(text).toContain('then for about 10 days');
-      expect(text).toContain('Where: Online, from wherever you are');
+      expect(text).toContain('Where: Online');
       expect(text).toContain('Link: https://meet.example.test/abc');
       expect(text).toContain('Takes: A couple of minutes a day');
     });

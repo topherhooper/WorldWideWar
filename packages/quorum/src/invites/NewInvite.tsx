@@ -206,12 +206,6 @@ export function NewInvite() {
     <main>
       <section className="panel builder">
         <h2>{played !== null ? `Invite people to ${played.name}` : 'New invite'}</h2>
-        {played !== null && (
-          <p className="muted">
-            Set up the way {played.name} is played. Change anything; the invitation explains the
-            game, and everyone who says yes is sent on to join it.
-          </p>
-        )}
         <label className="poll-field">
           What is it?
           <input
@@ -229,14 +223,12 @@ export function NewInvite() {
             <House />
             <span>
               <strong>At a place</strong>
-              <small>Everyone comes over</small>
             </span>
           </button>
           <button type="button" aria-pressed={online} onClick={() => setOnline(true)}>
             <Globe />
             <span>
               <strong>Online</strong>
-              <small>From wherever they are</small>
             </span>
           </button>
         </div>
@@ -272,7 +264,6 @@ export function NewInvite() {
             </span>
             <span>
               <strong>One time</strong>
-              <small>An evening, an afternoon</small>
             </span>
           </button>
           <button type="button" aria-pressed={overDays} onClick={() => setOverDays(true)}>
@@ -284,7 +275,6 @@ export function NewInvite() {
             </span>
             <span>
               <strong>Over several days</strong>
-              <small>A little each day</small>
             </span>
           </button>
         </div>

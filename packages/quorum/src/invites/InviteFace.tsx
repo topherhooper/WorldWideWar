@@ -125,7 +125,6 @@ export function InviteFace({
             <dt>Where</dt>
             <dd className="invite-online">
               <Globe /> Online
-              <small>from wherever you are</small>
             </dd>
           </div>
         ) : (

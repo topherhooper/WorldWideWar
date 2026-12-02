@@ -400,7 +400,7 @@ export function confirmationMail(
     days !== null
       ? `starts ${day} at ${time}, then for about ${days} days`
       : `${day} at ${time}${until}`;
-  const place = invite.online === true ? 'Online, from wherever you are' : invite.where;
+  const place = invite.online === true ? 'Online' : invite.where;
   const join = invite.online === true ? (invite.link ?? '') : '';
   const takes = invite.takes ?? '';
   const link = `${quorumUrl}/i/${inviteId}`;

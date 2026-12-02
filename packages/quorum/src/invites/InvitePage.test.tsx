@@ -549,7 +549,7 @@ describe('an invite for a game on Play', () => {
     );
     renderPage();
     expect(await screen.findByText('Alice is starting a game')).toBeTruthy();
-    expect(screen.getByText('from wherever you are')).toBeTruthy();
+    expect(screen.getByText('Online')).toBeTruthy();
     expect(screen.getByText('10 days')).toBeTruthy();
     expect(screen.getByText('A couple of minutes a day')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open the link' }).getAttribute('href')).toBe(
