@@ -113,13 +113,15 @@ function Voters({ slots }: { slots: number[] | undefined }) {
   );
 }
 
-interface Choice {
+export interface Choice {
   id: string;
   year: string;
   name: string;
   /** One sentence, and then the longer telling. */
   line: string;
   story: string;
+  /** How it goes, in order, where that says it better than a paragraph. */
+  steps?: string[];
   off?: boolean;
 }
 
@@ -128,7 +130,7 @@ interface Choice {
  * of the table taps to vote. Each opens to tell its history, and the chosen one is open
  * already, so people can read before they choose.
  */
-function Choices({
+export function Choices({
   label,
   tone,
   more,
@@ -140,7 +142,7 @@ function Choices({
   ballot,
 }: {
   label: string;
-  tone: 'start' | 'disaster';
+  tone: 'mode' | 'start' | 'disaster';
   /** What the fold is called, by option: "The history", "How it works". */
   more: (id: string) => string;
   options: Choice[];
@@ -182,7 +184,14 @@ function Choices({
               <details key={on ? 'on' : 'off'} open={on}>
                 <summary>{more(option.id)}</summary>
                 <p className="choice-line">{option.line}</p>
-                <p>{option.story}</p>
+                {option.story !== '' && <p>{option.story}</p>}
+                {option.steps !== undefined && (
+                  <ol>
+                    {option.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                )}
               </details>
             </article>
           );

@@ -81,7 +81,7 @@ export interface WarGameDoc extends GameDocBase {
   /** The catastrophe the host chose for this map, if they chose one. */
   catastropheId?: string;
   /** Lobby only: what each seat would like the host to choose, by slot. */
-  votes?: Record<string, { map?: string; catastrophe?: string; start?: string }>;
+  votes?: Record<string, { mode?: string; map?: string; catastrophe?: string; start?: string }>;
 }
 
 export interface PartyGameDoc extends GameDocBase {

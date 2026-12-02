@@ -424,6 +424,40 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('games service', () => {
       expect((await voteLobby(db, id, bob, { map: null })).votes[1]).toEqual({});
     });
 
+    it('lets the creator change which game it is from the lobby, and the table vote on it', async () => {
+      // Made as Alliances by mistake; Mind Readers was wanted.
+      const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
+      const before = await joinGame(db, id, bob);
+      expect(before.presetId).toBe('pact');
+      expect((await voteLobby(db, id, bob, { mode: 'tiers' })).votes[1]).toEqual({ mode: 'tiers' });
+      await expect(voteLobby(db, id, bob, { mode: 'chess' })).rejects.toThrow(HttpError);
+      await pickStart(db, id, bob, { territories: [named(before, 'Texas')] });
+
+      const after = await updateConfig(db, id, alice, { presetId: 'tiers' });
+      expect(after.presetId).toBe('tiers');
+      expect(after.contest).toBe('tiers');
+      expect(after.presetName).toBe('Mind Readers');
+      // The board is the same one: seats, map and picks all stay.
+      expect(after.mapId).toBe(before.mapId);
+      expect(after.map.seed).toBe(before.map.seed);
+      expect(after.seats.map((s) => s.name)).toEqual(before.seats.map((s) => s.name));
+      expect(after.picks[1]).toBe(named(before, 'Texas'));
+      // The pace is the new mode's own, unless one is named with it.
+      expect(after.turnMinutes).toBe(1440);
+      const quick = await updateConfig(db, id, alice, { presetId: 'pact-blitz', turnCap: 12 });
+      expect(quick.turnMinutes).toBe(60);
+      expect(quick.turnCap).toBe(12);
+      expect(quick.rules.plunderIncome).toBe(2);
+      // A vote for a mode outlives a change of map.
+      expect((await updateConfig(db, id, alice, { mapId: 'europe' })).votes[1]).toEqual({
+        mode: 'tiers',
+      });
+      await expect(updateConfig(db, id, alice, { presetId: 'chess' })).rejects.toThrow(
+        /unknown preset/,
+      );
+      await expect(updateConfig(db, id, bob, { presetId: 'tiers' })).rejects.toThrow(HttpError);
+    });
+
     it('goes back to a free draft when the map changes or the host says so', async () => {
       const id = await createTestGame(db, alice, { playerCount: 3, turnMinutes: 60 });
       await updateConfig(db, id, alice, { mapId: 'europe', scenario: '1914' });

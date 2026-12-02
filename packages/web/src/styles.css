@@ -247,6 +247,12 @@
   border-radius: 2px;
   background: linear-gradient(90deg, var(--tab), transparent);
 }
+.setup-head.tone-mode {
+  --tab: #e8662c;
+}
+.setup-head.tone-how {
+  --tab: #5e367c;
+}
 .setup-head.tone-map {
   --tab: #e3b93a;
 }
@@ -341,6 +347,55 @@
 }
 .choices-disaster .choice.is-on {
   background: linear-gradient(135deg, #3a2350, #7a2a1c);
+}
+.choices-mode .choice.is-on {
+  background: linear-gradient(135deg, #3a2350, #b8481c);
+}
+.choice details ol {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  max-width: 62ch;
+  line-height: 1.5;
+}
+.choice details li + li {
+  margin-top: 0.3rem;
+}
+/* How it works: the reading for the wait. A drawing, a name, a few sentences, each on its
+   own card. */
+.how-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.7rem;
+  margin: 0 0 1.2rem;
+}
+.how-card {
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 16px;
+  background: var(--panel-2, #f3eef8);
+  border-top: 5px solid #5e367c;
+}
+.how-card:nth-child(4n + 2) {
+  border-top-color: #6cc3cf;
+}
+.how-card:nth-child(4n + 3) {
+  border-top-color: #e8662c;
+}
+.how-card:nth-child(4n + 4) {
+  border-top-color: #9cc77e;
+}
+.how-card svg {
+  width: 2.6rem;
+  height: 2.6rem;
+  display: block;
+}
+.how-card h4 {
+  margin: 0.4rem 0 0.3rem;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+.how-card p {
+  margin: 0.4rem 0 0;
+  line-height: 1.5;
 }
 .choices-start .choice.is-on {
   background: linear-gradient(135deg, #2a1c3d, #1f5d68);

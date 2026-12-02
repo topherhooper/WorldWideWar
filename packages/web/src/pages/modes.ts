@@ -36,7 +36,7 @@ export function pace(preset: GamePreset): string {
 }
 
 /** The third step of a war: the secret part, which is what tells the modes apart. */
-function secretStep(preset: GamePreset): string {
+export function secretStep(preset: GamePreset): string {
   if (preset.contest === 'pact') {
     return 'With your orders you secretly back one rival. Back each other and you both fight harder. Leave someone who backed you and you fight harder still, and the report names you.';
   }
@@ -47,12 +47,12 @@ function secretStep(preset: GamePreset): string {
     : `${guess} Good guesses make your armies stronger that turn.`;
 }
 
-function warSteps(preset: GamePreset): string[] {
+export function warSteps(preset: GamePreset): string[] {
   const often = preset.defaultTurnMinutes === 1440 ? 'a day' : 'an hour';
   return [
     preset.coop === true
-      ? 'Everyone starts on one real map, on the same side: the United States, Europe or Tennessee. A catastrophe from history swallows the map from where it really began, and drives raiders ahead of it.'
-      : 'It is played on a real map: the United States, Europe or Tennessee. In the lobby everyone picks where they start. Rivers and mountains are real too, and hard to attack across.',
+      ? 'Everyone starts on one real map, on the same side: the United States, Europe, Tennessee or the world. A catastrophe from history swallows the map from where it really began, and drives raiders ahead of it.'
+      : 'It is played on a real map: the United States, Europe, Tennessee or the world. In the lobby everyone picks where they start. Rivers and mountains are real too, and hard to attack across.',
     `A turn lasts ${often}. Any time in it, you place armies and give orders in secret. It takes a couple of minutes.`,
     secretStep(preset),
     'When the time is up, or once everyone has locked in, all the orders play out at once and a report says what happened.',
@@ -65,7 +65,7 @@ function warSteps(preset: GamePreset): string[] {
 // The war's variants, each next to the one it is a variant of. A preset this list does not
 // know still shows, after the ones it does.
 const WAR_ORDER = ['pact', 'pact-blitz', 'tiers', 'tiers-v2', 'survival'];
-const warPresets = (): GamePreset[] =>
+export const warPresets = (): GamePreset[] =>
   [...PRESETS].sort((a, b) => {
     const [i, j] = [WAR_ORDER.indexOf(a.id), WAR_ORDER.indexOf(b.id)];
     return (i < 0 ? WAR_ORDER.length : i) - (j < 0 ? WAR_ORDER.length : j);
