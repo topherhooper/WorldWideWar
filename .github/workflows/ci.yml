@@ -24,7 +24,6 @@ jobs:
       test: ${{ steps.select.outputs.test }}
       serverTest: ${{ steps.select.outputs.serverTest }}
       mapgen: ${{ steps.select.outputs.mapgen }}
-      balance: ${{ steps.select.outputs.balance }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,26 +69,53 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      # `format:check`, `lint` and `typecheck` above stay unconditional — Prettier
-      # formats Markdown too, and misformatted docs are a failure this repo has
-      # actually shipped.
-      - if: needs.changes.outputs.test != 'false'
-        run: pnpm test
+      # Side by side where one does not need the other (scripts/together.sh). The typecheck
+      # goes in the first pair because it builds every package's dist, which the linter's
+      # type rules and the tests then read; nothing may run beside it that reads dist.
+      #
+      # `format:check` and `typecheck` stay unconditional, and so does `lint` — Prettier
+      # formats Markdown too, and misformatted docs are a failure this repo has actually
+      # shipped.
+      - name: Format and typecheck
+        run: bash scripts/together.sh "pnpm format:check" "pnpm typecheck"
 
-      # Integration tests against the Firestore + Auth emulators. Serialized:
-      # the suites share one emulator and each wipes it between tests.
+      # The linter beside the unit tests. The server's integration tests have a job of
+      # their own below: beside these they took 59s instead of 37s, starved of cores.
+      - name: Lint and test
+        env:
+          RUN_TEST: ${{ needs.changes.outputs.test }}
+        run: |
+          cmds=("pnpm lint")
+          if [ "$RUN_TEST" != "false" ]; then cmds+=("pnpm test"); fi
+          bash scripts/together.sh "${cmds[@]}"
+
+  # Integration tests against the Firestore + Auth emulators, on a runner of their own so
+  # they are not waiting behind the checks above. Serialized among themselves: the suites
+  # share one emulator and each wipes it between tests.
+  server:
+    name: Server integration tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.serverTest != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
       # firebase-tools 15 requires Java 21+; the runner's default is 17.
       - uses: actions/setup-java@v4
-        if: needs.changes.outputs.serverTest != 'false'
         with:
           distribution: temurin
           java-version: '21'
-      - name: Server integration tests
-        if: needs.changes.outputs.serverTest != 'false'
-        run: pnpm test:server
+      - run: pnpm install --frozen-lockfile
+      # The server imports the engine through the workspace link, which resolves to its
+      # compiled dist; the check job gets that from typechecking, this one has to build.
+      - run: pnpm build
+      - run: pnpm test:server
 
   mapgen:
     name: Map generator sweep
@@ -120,31 +146,9 @@ jobs:
         env:
           MAPGEN_SEEDS: '300'
 
-  balance:
-    name: Balance and social gates
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.balance != 'false' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-
-      # The harness imports @www/engine through the workspace link, which
-      # resolves to the package's compiled dist. Only the check job happens to
-      # build as a side effect of typechecking, so this job must build
-      # explicitly or it cannot resolve the engine at all.
-      - run: pnpm build
-
-      # Seat fairness and game length say whether it is a fair, fast game;
-      # betrayal rate and shared-win rate say whether the social layer has any
-      # teeth. `pnpm sim` exits non-zero when a gate fails, so a tuning change
-      # that quietly guts the pact cannot merge.
-      - name: Play 800 games per table size
-        run: pnpm exec tsx tools/simulate/src/main.ts --games 800 --players 2,4,6,8,12
+  # There is no balance job. The 800-games-a-table-size run was a gate here until
+  # 2026-12-02, when the owner took it out: it was the slowest thing in CI by a distance and
+  # ran on every engine change, most of which cannot move it. It is a tool now, run by hand
+  # when the rules or the bots change:
+  #
+  #   pnpm sim -- --games 800 --players 2,4,6,8,12 --workers auto

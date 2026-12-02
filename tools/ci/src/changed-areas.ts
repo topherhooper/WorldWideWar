@@ -1,9 +1,10 @@
 /**
  * Which CI jobs a changeset can plausibly break.
  *
- * Every pull request used to run all three jobs: the check job with its Java-
- * and-emulator server suite, a 300-seed mapgen sweep, and an 800-game balance
- * run. A changeset that only edits `docs/` cannot break any of them.
+ * Every pull request used to run every job: the check job, the Java-and-emulator
+ * server suite, and a 300-seed mapgen sweep. A changeset that only edits `docs/`
+ * cannot break any of them. (An 800-game balance run was a fourth until 2026-12-02;
+ * it is run by hand now, with `pnpm sim`.)
  *
  * The mapping is deliberately coarse, and it fails open — an unrecognized path
  * turns every gate back on. Getting this table wrong should cost a wasted
@@ -17,8 +18,6 @@ export interface CiSelection {
   serverTest: boolean;
   /** The 300-seed map generator sweep. */
   mapgen: boolean;
-  /** The 800-game balance and social gates. */
-  balance: boolean;
 }
 
 /** What runs when we cannot tell what changed. Not knowing is never a reason to run less. */
@@ -26,7 +25,6 @@ export const RUN_EVERYTHING: CiSelection = {
   test: true,
   serverTest: true,
   mapgen: true,
-  balance: true,
 };
 
 /**
@@ -58,7 +56,6 @@ export function selectCiJobs(changedPaths: readonly string[]): CiSelection {
 
   const engine = touches('packages/engine/');
   const server = touches('packages/server/');
-  const tools = touches('tools/');
   // The workflow itself, the lockfile, tsconfig, the Dockerfile, cloudbuild.yaml
   // — anything outside the known packages is assumed to change how the whole
   // tree builds.
@@ -68,6 +65,5 @@ export function selectCiJobs(changedPaths: readonly string[]): CiSelection {
     test: code.length > 0,
     serverTest: engine || server || root,
     mapgen: engine || root,
-    balance: engine || tools || root,
   };
 }
