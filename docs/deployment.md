@@ -577,9 +577,16 @@ and will not clobber it), `RESEND_API_KEY` and `UNSUBSCRIBE_SECRET` from Secret 
 Min 0 / max 1 instance — one instance is deliberate; Firestore transactions guard
 correctness anyway.
 
+**Phone notifications were removed on 2026-12-02; alerts go by email only.** Topher asked
+for them gone the day alerts came back. The service worker, the FCM client, the
+`/api/push/*` routes and `PUSH_TRANSPORT` are deleted, and Play unregisters the old worker on
+load. Anything below or elsewhere in this file about push, FCM or `PUSH_TRANSPORT` describes
+what used to be. Device tokens already stored on user documents (`pushTokens`) are left in
+place and unread.
+
 **Game alerts are on again since 2026-12-02, for players who turn them on.** The paragraph
 below is how they stood while off, kept for the reasons. `cloudbuild.yaml` now sets
-`GAME_ALERTS=on`, `PUSH_TRANSPORT=fcm` and `ALERTS_DEFAULT=off`: the last makes every switch
+`GAME_ALERTS=on` and `ALERTS_DEFAULT=off`: the last makes every switch
 read off for a player who has never set one (`defaultPrefs` in `packages/server/src/notify.ts`),
 so nobody is mailed unasked. The switches are on the account page on Play (`/account`, and
 `/settings` for links in old mail). A player who changed any switch before the pause has all

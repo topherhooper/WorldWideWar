@@ -34,10 +34,3 @@ export async function apiFetch<T>(method: string, path: string, body?: unknown):
   }
   return (await res.json()) as T;
 }
-
-/** The two calls push.ts needs; every other endpoint lives with the app that uses it. */
-export const pushApi = {
-  registerPush: (token: string) => apiFetch<{ ok: true }>('POST', '/api/push/register', { token }),
-  unregisterPush: (token: string) =>
-    apiFetch<{ ok: true }>('POST', '/api/push/unregister', { token }),
-};

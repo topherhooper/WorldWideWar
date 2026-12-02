@@ -14,7 +14,6 @@ import {
   type User,
 } from 'firebase/auth';
 
-import { disablePush } from './push.js';
 import {
   endSharedSession,
   hasSharedSession,
@@ -32,9 +31,6 @@ const app = initializeApp(
         apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string,
         authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string,
         projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID as string,
-        // FCM's getToken fails without both.
-        messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string,
-        appId: import.meta.env.VITE_FIREBASE_APP_ID as string,
       },
 );
 
@@ -174,11 +170,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signInWithRedirect(auth, provider);
       }
     },
-    // A shared phone must stop receiving the previous person's nudges, and signing out
-    // here signs out of every topherhooper.com site.
+    // Signing out here signs out of every topherhooper.com site.
     signOut: async () => {
       await endSharedSession();
-      await disablePush().catch(() => undefined);
       await fbSignOut(auth);
     },
     rename: async (name) => {

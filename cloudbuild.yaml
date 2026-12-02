@@ -35,18 +35,19 @@ steps:
       # first deploy); --update-env-vars merges and will not clobber it.
       # SESSION_COOKIE_DOMAIN scopes the shared sign-in cookie to every topherhooper.com
       # site (packages/server/src/session.ts; docs/deployment.md "Shared sign-in").
-      - --update-env-vars=GCP_PROJECT=$PROJECT_ID,BASE_URL=$_BASE_URL,TICK_SERVICE_ACCOUNT=www-tick@$PROJECT_ID.iam.gserviceaccount.com,SESSION_COOKIE_DOMAIN=topherhooper.com,QUORUM_URL=$_QUORUM_URL,MAIL_FROM=Quorum <noreply@mail.topherhooper.com>,GAME_ALERTS=on,PUSH_TRANSPORT=fcm,ALERTS_DEFAULT=off
+      - --update-env-vars=GCP_PROJECT=$PROJECT_ID,BASE_URL=$_BASE_URL,TICK_SERVICE_ACCOUNT=www-tick@$PROJECT_ID.iam.gserviceaccount.com,SESSION_COOKIE_DOMAIN=topherhooper.com,QUORUM_URL=$_QUORUM_URL,MAIL_FROM=Quorum <noreply@mail.topherhooper.com>,GAME_ALERTS=on,ALERTS_DEFAULT=off
       # Mail is on, for what a person asked for: today that is the invite confirmation
       # (packages/server/src/invites.ts). MAIL_FROM must stay on a Resend-verified domain
       # (mail.topherhooper.com).
       #
-      # Game alerts are on, for players who turn them on. GAME_ALERTS=on lets turn,
-      # game-over and reminder notices out by mail (packages/server/src/main.ts) and
-      # PUSH_TRANSPORT=fcm by push. ALERTS_DEFAULT=off means a player who has never touched
-      # the switches on the account page gets none (packages/server/src/notify.ts). To turn
-      # alerts off for everyone again, take GAME_ALERTS and PUSH_TRANSPORT off the line
-      # above and add "- --remove-env-vars=PUSH_TRANSPORT,GAME_ALERTS": --update-env-vars
-      # merges, so leaving a variable out is not enough.
+      # Game alerts are on, by mail only, for players who turn them on. GAME_ALERTS=on
+      # lets turn, game-over and reminder notices out (packages/server/src/main.ts).
+      # ALERTS_DEFAULT=off means a player who has never touched the switches on the account
+      # page gets none (packages/server/src/notify.ts). To turn alerts off for everyone
+      # again, take GAME_ALERTS off the line above and add it to the removal below:
+      # --update-env-vars merges, so leaving a variable out is not enough.
+      # PUSH_TRANSPORT is from phone notifications, removed on 2026-12-02; nothing reads it.
+      - --remove-env-vars=PUSH_TRANSPORT
 
   # Without this the revision just deployed can sit at 0% forever. The test host
   # deploys with --no-traffic (cloudbuild.preview.yaml), and the first such deploy
