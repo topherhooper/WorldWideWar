@@ -98,3 +98,11 @@ export function formatRange(startIso: string, endIso: string, locale?: string): 
     new Date(endIso),
   );
 }
+
+/** "7:00 – 11:00 PM": the hours alone, for beside a calendar leaf that already says the day. */
+export function formatHours(startIso: string, endIso: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).formatRange(
+    new Date(startIso),
+    new Date(endIso),
+  );
+}

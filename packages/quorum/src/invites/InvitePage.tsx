@@ -9,7 +9,8 @@ import type {
 
 import { useAuth } from '@www/site/auth';
 import { api } from '../api.js';
-import { formatWhen } from './when.js';
+import { Person } from '../bits.js';
+import { calendarLink, InviteFace } from './InviteFace.js';
 
 const CHOICES: { answer: InviteAnswer; label: string }[] = [
   { answer: 'yes', label: "I'm in" },
@@ -112,7 +113,9 @@ export function InvitePage() {
     return <div className="center-card">Couldn't load the invite. Try again in a moment.</div>;
   }
 
-  const open = view.status === 'open';
+  // Over once it started more than six hours ago: still readable, no longer answerable.
+  const over = Date.parse(view.startsAt) < Date.now() - 6 * 3_600_000;
+  const open = view.status === 'open' && !over;
 
   const send = async (answer: InviteAnswer) => {
     if (name.trim() === '' || !/^\S+@\S+\.\S+$/.test(email.trim())) {
@@ -176,25 +179,31 @@ export function InvitePage() {
     }
   };
 
+  // One message to everyone still in play, addressed blind so nobody's email is passed around.
+  const mailAll =
+    host === null
+      ? ''
+      : (() => {
+          const to = host.guests
+            .filter((g) => g.answer !== 'no' && g.email !== null)
+            .map((g) => g.email);
+          return to.length === 0
+            ? ''
+            : `mailto:?bcc=${encodeURIComponent(to.join(','))}&subject=${encodeURIComponent(view.title)}`;
+        })();
+
   return (
     <main>
-      <article className="invite">
-        <p className="invite-from">{view.hostName} is having people over</p>
-        <h1>{view.title}</h1>
-        {!open && <p className="error">This one is cancelled.</p>}
-        <dl className="invite-facts">
-          <div>
-            <dt>When</dt>
-            <dd>{formatWhen(view.startsAt, view.endsAt)}</dd>
-          </div>
-          {view.where !== '' && (
-            <div>
-              <dt>Where</dt>
-              <dd>{view.where}</dd>
-            </div>
-          )}
-        </dl>
-        {view.note !== '' && <p className="invite-note">{view.note}</p>}
+      <InviteFace
+        hostName={view.hostName}
+        title={view.title}
+        startsAt={view.startsAt}
+        endsAt={view.endsAt}
+        where={view.where}
+        note={view.note}
+      >
+        {view.status !== 'open' && <p className="error">This one is cancelled.</p>}
+        {view.status === 'open' && over && <p className="muted">This one has been and gone.</p>}
 
         {open && (
           <>
@@ -254,20 +263,39 @@ export function InvitePage() {
           </>
         )}
         {error !== null && <p className="error">{error}</p>}
-      </article>
+        <p className="invite-acts">
+          <button type="button" onClick={() => void share()}>
+            {host !== null ? 'Send the link' : 'Share'}
+          </button>
+          {open && (
+            <a href={calendarLink(view)} target="_blank" rel="noreferrer">
+              Add to calendar
+            </a>
+          )}
+        </p>
+        {shareNote !== null && <p className="muted">{shareNote}</p>}
+      </InviteFace>
 
       <section className="panel">
         <h3>
           {view.coming.length} coming{view.maybe.length > 0 && <>, {view.maybe.length} maybe</>}
         </h3>
-        {view.coming.length > 0 && (
-          <ul className="invite-guests">
+        {view.coming.length + view.maybe.length === 0 ? (
+          <p className="muted">Nobody yet. Be the first.</p>
+        ) : (
+          <ul className="people">
             {view.coming.map((n, i) => (
-              <li key={`${n}-${i}`}>{n}</li>
+              <li key={`${n}-${i}`}>
+                <Person name={n} />
+              </li>
+            ))}
+            {view.maybe.map((n, i) => (
+              <li key={`maybe-${n}-${i}`}>
+                <Person name={n} tone="maybe" />
+              </li>
             ))}
           </ul>
         )}
-        {view.maybe.length > 0 && <p>Maybe: {view.maybe.join(', ')}</p>}
       </section>
 
       {host !== null && (
@@ -277,14 +305,25 @@ export function InvitePage() {
           <ul className="invite-host-list">
             {host.guests.map((g, i) => (
               <li key={`${g.email ?? g.name}-${i}`}>
-                <strong>{g.name}</strong>{' '}
-                {g.email !== null && <a href={`mailto:${g.email}`}>{g.email}</a>}{' '}
-                <span className="muted">
-                  {g.answer === null ? 'no answer yet' : g.answer === 'no' ? "can't" : g.answer}
+                <span className={`answer-pill is-${g.answer ?? 'wait'}`}>
+                  {g.answer === null
+                    ? 'no answer'
+                    : g.answer === 'no'
+                      ? "can't"
+                      : g.answer === 'yes'
+                        ? 'in'
+                        : 'maybe'}
                 </span>
+                <strong>{g.name}</strong>
+                {g.email !== null && <a href={`mailto:${g.email}`}>{g.email}</a>}
               </li>
             ))}
           </ul>
+          {mailAll !== '' && (
+            <p>
+              <a href={mailAll}>Email everyone who hasn't said no</a>
+            </p>
+          )}
           {open && (
             <button type="button" className="link" disabled={busy} onClick={() => void cancel()}>
               Cancel it
@@ -293,10 +332,6 @@ export function InvitePage() {
         </section>
       )}
 
-      <p>
-        <button onClick={() => void share()}>Share</button>
-        {shareNote !== null && <span className="muted"> {shareNote}</span>}
-      </p>
       {user !== null && user !== undefined && (
         <p>
           <Link to="/">Back to your invites and polls</Link>

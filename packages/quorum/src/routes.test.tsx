@@ -53,6 +53,73 @@ function renderAt(path: string, user: unknown) {
   act(() => setUser(user));
 }
 
+const day = 86_400_000;
+const inDays = (n: number) => new Date(Date.now() + n * day).toISOString();
+
+describe('the front page', () => {
+  afterEach(cleanup);
+
+  it('sorts by what it asks of you: waiting on you, coming up, still deciding, past', async () => {
+    const { api } = await import('./api.js');
+    const summary = { memberCount: 3, answeredCount: 1, isOrganizer: false, createdAt: inDays(-1) };
+    vi.mocked(api.listPolls).mockResolvedValueOnce([
+      {
+        ...summary,
+        id: 'p1',
+        title: 'Hike',
+        status: 'open',
+        iAnswered: false,
+        lockedStartsAt: null,
+      },
+      {
+        ...summary,
+        id: 'p2',
+        title: 'Film',
+        status: 'open',
+        iAnswered: true,
+        lockedStartsAt: null,
+      },
+      {
+        ...summary,
+        id: 'p3',
+        title: 'Dinner',
+        status: 'locked',
+        iAnswered: true,
+        lockedStartsAt: inDays(5),
+      },
+      {
+        ...summary,
+        id: 'p4',
+        title: 'Quiz',
+        status: 'open',
+        iAnswered: true,
+        isOrganizer: true,
+        answeredCount: 3,
+        lockedStartsAt: null,
+      },
+    ]);
+    const inv = { status: 'open' as const, isHost: false, yesCount: 2 };
+    vi.mocked(api.listInvites).mockResolvedValueOnce([
+      { ...inv, id: 'i1', title: 'Soup night', startsAt: inDays(3), myAnswer: null },
+      { ...inv, id: 'i2', title: 'Picnic', startsAt: inDays(9), myAnswer: 'yes' },
+      { ...inv, id: 'i3', title: 'Old party', startsAt: inDays(-4), myAnswer: 'yes' },
+    ]);
+    renderAt('/', SIGNED_IN);
+    const titles = async (heading: string) => {
+      const h = await screen.findByRole('heading', { name: heading });
+      return [...(h.parentElement as HTMLElement).querySelectorAll('strong')].map(
+        (el) => el.textContent,
+      );
+    };
+    expect(await titles('Waiting on you')).toEqual(['Soup night', 'Hike', 'Quiz']);
+    expect(await titles('Coming up')).toEqual(['Dinner', 'Picnic']);
+    expect(await titles('Still deciding')).toEqual(['Film']);
+    expect(screen.getByText('Past (1)')).toBeTruthy();
+    expect(screen.getByText('Pick a time')).toBeTruthy();
+    expect(screen.queryByText(/calendar probe/i)).toBeNull();
+  });
+});
+
 describe('routes', () => {
   afterEach(() => {
     cleanup();

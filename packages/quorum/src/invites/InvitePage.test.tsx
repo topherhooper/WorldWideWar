@@ -162,6 +162,27 @@ describe('InvitePage', () => {
     expect(screen.getByText(new RegExp(`at ${time(start)} to ${time(end)}$`))).toBeTruthy();
   });
 
+  it('one that has been and gone says so and takes no answers', async () => {
+    const past = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ startsAt: past }))));
+    renderPage();
+    expect(await screen.findByText('This one has been and gone.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: "I'm in" })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Add to calendar' })).toBeNull();
+  });
+
+  it('offers the event to a calendar, two hours long when no end was given', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite())));
+    renderPage();
+    const link = await screen.findByRole('link', { name: 'Add to calendar' });
+    const q = new URL(link.getAttribute('href') as string).searchParams;
+    expect(q.get('text')).toBe('Game night');
+    expect(q.get('location')).toBe('Our place');
+    const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '');
+    const start = Date.parse(soon);
+    expect(q.get('dates')).toBe(`${stamp(start)}/${stamp(start + 2 * 3_600_000)}`);
+  });
+
   it('a cancelled invite still reads and takes no answers; a missing one says so', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ status: 'cancelled' }))));
     renderPage();
@@ -187,6 +208,9 @@ describe('InvitePage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite())));
     renderPage();
     expect(await screen.findByText('Your guest list')).toBeTruthy();
+    const all = screen.getByRole('link', { name: /Email everyone/ }).getAttribute('href');
+    expect(all).toMatch(/^mailto:\?bcc=/);
+    expect(decodeURIComponent(all as string)).toContain('dana@friends.test');
     expect(screen.getByRole('link', { name: 'dana@friends.test' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel it' })).toBeTruthy();
   });

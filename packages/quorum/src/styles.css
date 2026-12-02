@@ -193,3 +193,367 @@ button.primary:hover {
   display: grid;
   gap: 0.35rem;
 }
+
+/* ── the drawn bits: calendar leaf, people, dots ── */
+.leaf {
+  flex: none;
+  display: inline-grid;
+  width: 3.3em;
+  border-radius: 0.6em;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: var(--shadow);
+  text-align: center;
+  line-height: 1;
+  font-family: var(--font-display);
+  color: var(--text);
+}
+.leaf-month {
+  padding: 0.3em 0 0.25em;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.leaf-day {
+  padding-top: 0.12em;
+  font-size: 1.65em;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.leaf-week {
+  padding-bottom: 0.4em;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.leaf.is-big {
+  font-size: 1.7rem;
+  transform: rotate(3deg);
+}
+/* A day nobody has picked yet: a dashed leaf with a question mark. */
+.leaf.is-open {
+  background: var(--panel-2);
+  box-shadow: none;
+  outline: 2px dashed var(--line);
+  outline-offset: -2px;
+}
+.leaf.is-open .leaf-month {
+  background: none;
+  color: var(--muted);
+}
+.leaf.is-open .leaf-day {
+  color: var(--accent);
+}
+
+.people {
+  list-style: none;
+  margin: 0.4rem 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.2rem;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 700;
+}
+.face {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+.person.is-maybe,
+.person.is-wait {
+  background: transparent;
+  outline: 2px dashed var(--line);
+  outline-offset: -2px;
+  color: var(--muted);
+}
+.person.is-wait .face {
+  background: var(--neutral) !important;
+  opacity: 0.6;
+}
+.person.is-maybe .person-name::after {
+  content: ' ?';
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+.dots i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  border: 2px solid var(--ok);
+}
+.dots i.is-on {
+  background: var(--ok);
+}
+
+/* ── the front page ── */
+.home-acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.act {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+.act:nth-child(2) {
+  background: var(--panel);
+  color: var(--text);
+}
+.act:hover {
+  transform: translateY(-2px);
+}
+.act .leaf {
+  transform: rotate(-4deg);
+}
+.act > span:last-child {
+  display: grid;
+  gap: 0.1rem;
+}
+.act strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.home-group h2,
+.preview-label {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.3rem;
+}
+.home-note {
+  font-weight: 700;
+  text-align: center;
+  padding: 2rem 0;
+}
+.tickets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.6rem;
+}
+.ticket {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  height: 100%;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+}
+.ticket:hover {
+  transform: translateY(-2px);
+}
+.ticket-body {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.ticket-body strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+.ticket-body .muted {
+  font-size: 0.9rem;
+}
+.is-needs .ticket {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.home .finished-games {
+  margin-top: 1.5rem;
+}
+.home .finished-games summary {
+  display: inline-block;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(253, 252, 249, 0.7);
+}
+.home .finished-games .tickets {
+  margin-top: 0.6rem;
+  opacity: 0.75;
+}
+
+/* ── the invite card's new parts ── */
+.invite-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 0 0 1.1rem;
+}
+.invite-away {
+  padding: 0.25rem 0.9rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  transform: rotate(-2deg);
+}
+.invite-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1.25rem;
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--line);
+  font-weight: 700;
+}
+.invite-acts button {
+  border-radius: 999px;
+}
+.invite-host-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+.answer-pill {
+  min-width: 5.2rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+.answer-pill.is-yes {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.answer-pill.is-no {
+  background: #f6dcd6;
+  color: var(--danger);
+}
+.quick-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+}
+.quick-days button {
+  border-radius: 999px;
+}
+.quick-days button.is-on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.preview-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-align: center;
+}
+.invite-preview {
+  pointer-events: none;
+}
+
+/* ── the poll's new parts ── */
+.poll-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 700;
+}
+.seg button {
+  padding: 0.55rem 1.1rem;
+}
+.poll-result {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 0.8rem 0;
+}
+.poll-result.is-locked,
+.poll-result.is-best {
+  border-left: 0;
+  margin: 0 -0.6rem;
+  padding: 0.8rem 0.6rem;
+  border-radius: 12px;
+  background: var(--ok-soft);
+}
+.poll-result-body {
+  flex: 1;
+  min-width: 0;
+}
+.poll-result-body > .form-row {
+  gap: 0.5rem;
+}
+.badge-best {
+  background: var(--ok);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.1rem 0.5rem;
+  border-radius: 99px;
+}
+.poll-result .badge-due {
+  margin-left: 0;
+}
+/* One block per person: green can, red cannot, hollow has not said. */
+.tally {
+  display: flex;
+  gap: 3px;
+  margin: 0.4rem 0;
+}
+.tally i {
+  flex: 1;
+  max-width: 3rem;
+  height: 0.6rem;
+  border-radius: 99px;
+  border: 2px solid var(--line);
+}
+.tally i.is-yes {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.tally i.is-no {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.poll-result.is-best .person,
+.poll-result.is-locked .person {
+  background: var(--panel);
+}

@@ -2,8 +2,29 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { PollView } from '@www/server/api-types';
 
+import { useAuth } from '@www/site/auth';
 import { api, ApiError } from '../api.js';
+import { InviteFace } from './InviteFace.js';
 import { formatWhen } from './when.js';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const dateValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** The next Friday, Saturday and Sunday, and the Saturday after: when most things happen. */
+function quickDays(now: Date = new Date()): { value: string; label: string }[] {
+  const out: { value: string; label: string }[] = [];
+  for (let ahead = 1; out.length < 4 && ahead < 21; ahead++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+    const dow = d.getDay();
+    if (out.length < 3 ? dow === 5 || dow === 6 || dow === 0 : dow === 6) {
+      out.push({
+        value: dateValue(d),
+        label: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }),
+      });
+    }
+  }
+  return out;
+}
 
 /**
  * Two ways in. Plain, the host names the time. With `?poll=<id>` it grows out of a poll the
@@ -12,6 +33,7 @@ import { formatWhen } from './when.js';
  */
 export function NewInvite() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [params] = useSearchParams();
   const pollId = params.get('poll');
   const [poll, setPoll] = useState<PollView | null>(null);
@@ -38,6 +60,17 @@ export function NewInvite() {
   }, [pollId]);
 
   const locked = poll?.candidates.find((c) => c.id === poll.lockedCandidateId) ?? null;
+
+  // What the form holds so far, as the card it will become.
+  const typed = date !== '' && time !== '' ? new Date(`${date}T${time}`) : null;
+  const typedEnd = typed !== null && endTime !== '' ? new Date(`${date}T${endTime}`) : null;
+  if (typed !== null && typedEnd !== null && typedEnd.getTime() <= typed.getTime()) {
+    typedEnd.setDate(typedEnd.getDate() + 1);
+  }
+  const valid = (d: Date | null) =>
+    d !== null && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
+  const previewStart = pollId !== null ? (locked?.startsAt ?? null) : valid(typed);
+  const previewEnd = pollId !== null ? (locked?.endsAt ?? null) : valid(typedEnd);
 
   const submit = async () => {
     if (title.trim() === '') {
@@ -93,7 +126,7 @@ export function NewInvite() {
             onChange={(e) => setTitle(e.target.value)}
           />
         </label>
-        {pollId !== null ? (
+        {pollId !== null && (
           <p>
             <strong>When</strong>{' '}
             {locked !== null ? (
@@ -103,7 +136,26 @@ export function NewInvite() {
             )}{' '}
             <span className="muted">(the time you locked)</span>
           </p>
-        ) : (
+        )}
+        {pollId === null && (
+          <div className="quick-days" role="group" aria-label="Quick days">
+            {quickDays().map((q) => (
+              <button
+                key={q.value}
+                type="button"
+                className={date === q.value ? 'is-on' : ''}
+                aria-pressed={date === q.value}
+                onClick={() => {
+                  setDate(q.value);
+                  setTime((t) => (t === '' ? '19:00' : t));
+                }}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {pollId === null && (
           <div className="form-row">
             <label className="poll-field">
               Day
@@ -150,6 +202,17 @@ export function NewInvite() {
           Make the invite
         </button>
       </section>
+      <p className="preview-label">What they'll open</p>
+      <div className="invite-preview" aria-hidden="true">
+        <InviteFace
+          hostName={user?.displayName ?? 'Someone'}
+          title={title.trim() === '' ? 'Game night' : title}
+          startsAt={previewStart}
+          endsAt={previewEnd}
+          where={where}
+          note={note}
+        />
+      </div>
       <p>
         <Link to="/">Back</Link>
       </p>

@@ -100,7 +100,7 @@ describe('PollPage', () => {
     expect(answerPoll).toHaveBeenCalledWith('p1', { answers: { c1: 'yes', c2: 'no', c3: 'yes' } });
   });
 
-  it('shows "You\'re in" once confirmed, with a way back to editing', async () => {
+  it('says how many times you can make once confirmed, with a way back to editing', async () => {
     answerPoll.mockResolvedValue(
       poll({
         members: [
@@ -125,7 +125,7 @@ describe('PollPage', () => {
     await act(async () => {
       confirmButton().click();
     });
-    expect(await screen.findByText(/you.re in/i)).toBeTruthy();
+    expect(await screen.findByText(/You can make 3 of 3\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /change answer/i }));
     expect(confirmButton()).toBeTruthy();
   });
@@ -134,7 +134,8 @@ describe('PollPage', () => {
     renderPage(poll());
     const waiting = screen.getByRole('heading', { name: 'Waiting on' })
       .parentElement as HTMLElement;
-    expect(within(waiting).getByText('Bob, Carol')).toBeTruthy();
+    expect(within(waiting).getByText('Bob')).toBeTruthy();
+    expect(within(waiting).getByText('Carol')).toBeTruthy();
     expect(within(waiting).queryByText(/Alice/)).toBeNull();
   });
 
@@ -142,6 +143,33 @@ describe('PollPage', () => {
     renderPage(poll({ me: 'u-alice' }));
     expect(screen.getAllByText(/1 yes/)).toHaveLength(2);
     expect(screen.getByText('No: Alice')).toBeTruthy();
+  });
+
+  it('marks the time most people can make, the earlier one on a tie', () => {
+    renderPage(poll({ me: 'u-alice' }));
+    const marks = screen.getAllByText('Best so far');
+    expect(marks).toHaveLength(1);
+    // c1 and c3 both have one yes; c1 is earlier
+    const rows = document.querySelectorAll('.poll-result');
+    expect(rows[0]?.contains(marks[0] as Node)).toBe(true);
+  });
+
+  it('does not call an all-no answer being in', () => {
+    renderPage(
+      poll({
+        me: 'u-alice',
+        members: [
+          {
+            uid: 'u-alice',
+            name: 'Alice',
+            answeredAt: '2026-10-01T10:00:00Z',
+            answers: { c1: 'no', c2: 'no', c3: 'no' },
+          },
+        ],
+      }),
+    );
+    expect(screen.getByText(/None of these work for you\./)).toBeTruthy();
+    expect(screen.queryByText(/Best/)).toBeNull();
   });
 
   describe('organizer controls', () => {

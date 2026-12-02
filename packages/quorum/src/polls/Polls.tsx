@@ -1,19 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { InviteSummaryView, PollSummaryView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
-import { formatWhen } from '../invites/when.js';
+import { DayLeaf, Dots, daysAway, timeOf } from '../bits.js';
 
+/** One thing on the front page, whether it began as an invite or as a poll. */
+interface Item {
+  key: string;
+  to: string;
+  /** The day it happens, or null while a poll is still finding one. */
+  when: string | null;
+  title: string;
+  line: ReactNode;
+  badge?: string;
+}
+
+const SAID = { yes: "you're in", maybe: "you're a maybe", no: "you can't" } as const;
+
+/**
+ * The front page. It is sorted by what it asks of you, not by what kind of thing it is:
+ * what is waiting on your answer, what is coming up, what is still being decided, and what is
+ * over.
+ */
 export function Polls() {
-  const [rows, setRows] = useState<PollSummaryView[] | null>(null);
+  const [polls, setPolls] = useState<PollSummaryView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [invites, setInvites] = useState<InviteSummaryView[]>([]);
 
   useEffect(() => {
     api
       .listPolls()
-      .then(setRows)
+      .then(setPolls)
       .catch((err: unknown) =>
         setError(err instanceof ApiError ? err.message : 'failed to load polls'),
       );
@@ -24,96 +42,130 @@ export function Polls() {
       .catch(() => undefined);
   }, []);
 
-  // What is still to come, and what is over or was called off. The server sends them soonest
-  // first; the past ones read better latest first.
+  // Over means it started more than six hours ago, or was called off.
   const now = Date.now();
-  const isPast = (i: InviteSummaryView) =>
-    i.status === 'cancelled' || Date.parse(i.startsAt) < now - 6 * 3_600_000;
-  const coming = invites.filter((i) => !isPast(i));
-  const past = invites.filter(isPast).reverse();
-  const inviteRow = (i: InviteSummaryView) => (
-    <li key={i.id}>
-      <Link to={`/i/${i.id}`} className="game-card">
-        <span className="game-card-status">{i.title}</span>
-        <span className="muted">
-          {formatWhen(i.startsAt)} · {i.yesCount} coming
-        </span>
-        {i.status === 'cancelled' ? (
-          <span className="muted">Cancelled</span>
+  const over = (iso: string) => Date.parse(iso) < now - 6 * 3_600_000;
+
+  const needs: Item[] = [];
+  const coming: Item[] = [];
+  const deciding: Item[] = [];
+  const past: Item[] = [];
+
+  for (const i of invites) {
+    const gone = i.status === 'cancelled' || over(i.startsAt);
+    const item: Item = {
+      key: `i-${i.id}`,
+      to: `/i/${i.id}`,
+      when: i.startsAt,
+      title: i.title,
+      line: gone ? (
+        i.status === 'cancelled' ? (
+          'Cancelled'
         ) : (
-          !isPast(i) && i.myAnswer === null && <span className="badge-due">Answer</span>
-        )}
+          daysAway(i.startsAt, now)
+        )
+      ) : (
+        <>
+          {daysAway(i.startsAt, now)} · {timeOf(i.startsAt)}
+          <br />
+          <Dots on={i.yesCount} of={i.yesCount} /> {i.yesCount} coming
+          {i.isHost ? ' · yours' : i.myAnswer !== null ? ` · ${SAID[i.myAnswer]}` : ''}
+        </>
+      ),
+    };
+    if (gone) past.push(item);
+    else if (i.myAnswer === null && !i.isHost) needs.push({ ...item, badge: 'Answer' });
+    else coming.push(item);
+  }
+
+  for (const p of polls ?? []) {
+    const answered = (
+      <>
+        <Dots on={p.answeredCount} of={p.memberCount} /> {p.answeredCount} of {p.memberCount}{' '}
+        answered
+      </>
+    );
+    const item: Item = {
+      key: `p-${p.id}`,
+      to: `/p/${p.id}`,
+      when: null,
+      title: p.title,
+      line: answered,
+    };
+    if (p.status === 'cancelled') past.push({ ...item, line: 'Cancelled' });
+    else if (p.status === 'locked') {
+      const when = p.lockedStartsAt;
+      const settled: Item = {
+        ...item,
+        when,
+        line: when === null ? 'Time picked' : `${daysAway(when, now)} · ${timeOf(when)}`,
+      };
+      if (when !== null && over(when)) past.push(settled);
+      else coming.push(settled);
+    } else if (!p.iAnswered) needs.push({ ...item, badge: 'Your turn' });
+    else if (p.isOrganizer && p.memberCount > 1 && p.answeredCount === p.memberCount) {
+      needs.push({ ...item, badge: 'Pick a time' });
+    } else deciding.push(item);
+  }
+
+  const byDay = (a: Item, b: Item) => (a.when ?? '').localeCompare(b.when ?? '');
+  coming.sort(byDay);
+  past.sort(byDay).reverse();
+
+  const card = (it: Item) => (
+    <li key={it.key}>
+      <Link to={it.to} className="ticket">
+        <DayLeaf iso={it.when} />
+        <span className="ticket-body">
+          <strong>{it.title}</strong>
+          <span className="muted">{it.line}</span>
+        </span>
+        {it.badge !== undefined && <span className="badge-due">{it.badge}</span>}
       </Link>
     </li>
   );
+  const group = (title: string, items: Item[], cls = '') =>
+    items.length > 0 && (
+      <section className={`home-group ${cls}`}>
+        <h2>{title}</h2>
+        <ul className="tickets">{items.map(card)}</ul>
+      </section>
+    );
+
+  const empty = polls !== null && needs.length + coming.length + deciding.length === 0;
 
   return (
-    <main>
-      <section className="panel">
-        <div className="form-row">
-          <h2>Invites</h2>
-          <Link to="/invite">
-            <button>New invite</button>
-          </Link>
-        </div>
-        {invites.length === 0 && (
-          <p className="muted">Know when it is? Make an invite and send the link.</p>
-        )}
-        {invites.length > 0 && coming.length === 0 && <p className="muted">Nothing coming up.</p>}
-        {coming.length > 0 && <ul className="game-list">{coming.map(inviteRow)}</ul>}
-        {past.length > 0 && (
-          <details className="finished-games">
-            <summary>Past ({past.length})</summary>
-            <ul className="game-list">{past.map(inviteRow)}</ul>
-          </details>
-        )}
-      </section>
-      <section className="panel">
-        <div className="form-row">
-          <h2>Polls</h2>
-          <Link to="/new">
-            <button>New poll</button>
-          </Link>
-        </div>
-        <p>
-          <Link to="/calendar">Calendar probe</Link>
-        </p>
-        {error !== null && <p className="error">{error}</p>}
-        {rows === null && error === null && <p className="muted">Loading…</p>}
-        {rows !== null && rows.length === 0 && (
-          <p className="muted">No polls yet. Start one and send the link to the group chat.</p>
-        )}
-        {rows !== null && rows.length > 0 && (
-          <ul className="game-list">
-            {rows.map((p) => (
-              <li key={p.id}>
-                <Link to={`/p/${p.id}`} className="game-card">
-                  <span className="game-card-status">{p.title}</span>
-                  <span className="muted">
-                    {p.answeredCount} of {p.memberCount} answered
-                  </span>
-                  {p.status === 'open' && !p.iAnswered && (
-                    <span className="badge-due">Your turn</span>
-                  )}
-                  {p.status === 'locked' && p.lockedStartsAt !== null && (
-                    <span className="muted">
-                      Locked:{' '}
-                      {new Date(p.lockedStartsAt).toLocaleString(undefined, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  )}
-                  {p.status === 'cancelled' && <span className="muted">Cancelled</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+    <main className="home">
+      <div className="home-acts">
+        <Link to="/invite" className="act">
+          <DayLeaf iso={new Date(now).toISOString()} />
+          <span>
+            <strong>Have people over</strong>
+            <span>You know when. Make an invite.</span>
+          </span>
+        </Link>
+        <Link to="/new" className="act">
+          <DayLeaf iso={null} />
+          <span>
+            <strong>Find a time</strong>
+            <span>Ask when everyone can.</span>
+          </span>
+        </Link>
+      </div>
+
+      {error !== null && <p className="error">{error}</p>}
+      {polls === null && error === null && <p className="home-note">Loading…</p>}
+      {empty && <p className="home-note">Nothing on. Start something and send the link.</p>}
+
+      {group('Waiting on you', needs, 'is-needs')}
+      {group('Coming up', coming)}
+      {group('Still deciding', deciding)}
+      {past.length > 0 && (
+        <details className="finished-games">
+          <summary>Past ({past.length})</summary>
+          <ul className="tickets">{past.map(card)}</ul>
+        </details>
+      )}
     </main>
   );
 }
