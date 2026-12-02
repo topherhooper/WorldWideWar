@@ -17,7 +17,10 @@ const { Home } = await import('./Home.js');
 describe('Home', () => {
   // No global cleanup is configured, so each render must unmount its own tree or
   // `screen` matches every test's DOM at once.
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.mocked(api.createGame).mockClear();
+  });
 
   it('creates a game from a preset card', async () => {
     render(
@@ -28,6 +31,8 @@ describe('Home', () => {
     expect(screen.getByText('Quick Alliances')).toBeDefined();
     expect(screen.getByText('Quick Mind Readers')).toBeDefined();
     fireEvent.click(screen.getByTestId('preset-tiers-v2'));
+    expect(vi.mocked(api.createGame)).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Create a lobby' }));
     await waitFor(() =>
       expect(vi.mocked(api.createGame)).toHaveBeenCalledWith({ presetId: 'tiers-v2' }),
     );
@@ -44,6 +49,8 @@ describe('Home', () => {
     );
     expect(screen.getByText('Survive Together')).toBeDefined();
     fireEvent.click(screen.getByTestId('preset-survival'));
+    expect(vi.mocked(api.createGame)).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Create a lobby' }));
     await waitFor(() =>
       expect(vi.mocked(api.createGame)).toHaveBeenCalledWith({ presetId: 'survival' }),
     );
@@ -64,6 +71,8 @@ describe('Home', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByTestId(testId));
+    expect(vi.mocked(api.createGame)).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Create a lobby' }));
     await waitFor(() =>
       expect(vi.mocked(api.createGame)).toHaveBeenCalledWith({ kind: 'party', mode }),
     );
@@ -77,6 +86,8 @@ describe('Home', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByTestId('sacre'));
+    expect(vi.mocked(api.createGame)).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Create a lobby' }));
     await waitFor(() => expect(vi.mocked(api.createGame)).toHaveBeenCalledWith({ kind: 'cards' }));
     cleanup();
   });
