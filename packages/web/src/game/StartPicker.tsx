@@ -113,9 +113,25 @@ function Voters({ slots }: { slots: number[] | undefined }) {
   );
 }
 
-/** A row of options the host chooses from and the table votes on. */
-function Chips({
+interface Choice {
+  id: string;
+  year: string;
+  name: string;
+  /** One sentence, and then the longer telling. */
+  line: string;
+  story: string;
+  off?: boolean;
+}
+
+/**
+ * The options on one question, one under another. The host taps one to choose it and the rest
+ * of the table taps to vote. Each opens to tell its history, and the chosen one is open
+ * already, so people can read before they choose.
+ */
+function Choices({
   label,
+  tone,
+  more,
   options,
   chosen,
   canChange,
@@ -124,7 +140,10 @@ function Chips({
   ballot,
 }: {
   label: string;
-  options: { id: string; year: string; name: string; off?: boolean }[];
+  tone: 'start' | 'disaster';
+  /** What the fold is called, by option: "The history", "How it works". */
+  more: (id: string) => string;
+  options: Choice[];
   chosen: string | null;
   canChange: boolean;
   busy: boolean;
@@ -132,33 +151,54 @@ function Chips({
   ballot: Ballot;
 }) {
   return (
-    <div className="scenario-chooser" role="group" aria-label={label}>
-      {options.map((option) => {
-        const on = option.id === chosen;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={on}
-            className={ballot.mine === option.id ? 'is-my-vote' : undefined}
-            disabled={
-              busy || option.off === true || (!canChange && !on && ballot.cast === undefined)
-            }
-            onClick={() => {
-              if (canChange) {
-                if (!on) onChange(option.id);
-              } else ballot.cast?.(ballot.mine === option.id ? null : option.id);
-            }}
-          >
-            {option.year !== '' && <span>{option.year}</span>}
-            <strong>{option.name}</strong>
-            <Voters slots={ballot.votes[option.id]} />
-          </button>
-        );
-      })}
+    <div className={`choices choices-${tone}`} role="group" aria-label={label}>
+      {/* The chosen one first, as a card; the rest beside each other under it. */}
+      {[...options]
+        .sort((x, y) => Number(y.id === chosen) - Number(x.id === chosen))
+        .map((option) => {
+          const on = option.id === chosen;
+          return (
+            <article
+              key={option.id}
+              className={`choice${on ? ' is-on' : ''}${ballot.mine === option.id ? ' is-my-vote' : ''}`}
+            >
+              <button
+                type="button"
+                aria-pressed={on}
+                disabled={
+                  busy || option.off === true || (!canChange && !on && ballot.cast === undefined)
+                }
+                onClick={() => {
+                  if (canChange) {
+                    if (!on) onChange(option.id);
+                  } else ballot.cast?.(ballot.mine === option.id ? null : option.id);
+                }}
+              >
+                {option.year !== '' && <span>{option.year}</span>}
+                <strong>{option.name}</strong>
+                <Voters slots={ballot.votes[option.id]} />
+              </button>
+              {/* Remade when it is chosen or dropped, so the chosen one opens by itself. */}
+              <details key={on ? 'on' : 'off'} open={on}>
+                <summary>{more(option.id)}</summary>
+                <p className="choice-line">{option.line}</p>
+                <p>{option.story}</p>
+              </details>
+            </article>
+          );
+        })}
     </div>
   );
 }
+
+const FREE_DRAFT: Choice = {
+  id: 'free',
+  year: '',
+  name: 'Free draft',
+  line: 'No history and no favourites: everyone says where they would like to begin.',
+  story:
+    'Tap up to three places on the map, best first. When the game begins the seats are served in the order shown above the map. You get your first choice unless someone ahead of you has it or is starting right next door; then your second; then your third. Anyone left without a place is put as far from the others as the map allows.',
+};
 
 /**
  * How the game starts: a free draft, or a moment in history. The host taps one; the rest of
@@ -183,12 +223,11 @@ export function ScenarioChooser({
   ballot: Ballot;
 }) {
   return (
-    <Chips
+    <Choices
       label="How it starts"
-      options={[
-        { id: 'free', year: '', name: 'Free draft' },
-        ...scenariosFor(mapId).map((s) => ({ ...s, off: s.powers < seats })),
-      ]}
+      tone="start"
+      more={(id) => (id === 'free' ? 'How it works' : 'The history')}
+      options={[FREE_DRAFT, ...scenariosFor(mapId).map((s) => ({ ...s, off: s.powers < seats }))]}
       chosen={scenarioId ?? 'free'}
       canChange={canChange}
       busy={busy}
@@ -215,8 +254,10 @@ export function CatastropheChooser({
   ballot: Ballot;
 }) {
   return (
-    <Chips
+    <Choices
       label="Catastrophe"
+      tone="disaster"
+      more={() => 'The history'}
       options={catastrophesFor(mapId)}
       chosen={catastropheId}
       canChange={canChange}

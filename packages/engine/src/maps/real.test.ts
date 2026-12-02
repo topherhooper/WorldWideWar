@@ -28,6 +28,20 @@ const idOf = (map: ReturnType<typeof realMap>, name: string): number => {
   return found.id;
 };
 
+describe('the history', () => {
+  it('is told for every catastrophe and every historical start, and none is in living memory', () => {
+    for (const info of REAL_MAPS) {
+      for (const one of catastrophesFor(info.id)) {
+        expect(one.story.length, `${info.id}/${one.id}`).toBeGreaterThan(200);
+        expect(Number(one.year.slice(0, 4))).toBeLessThan(1940);
+      }
+      for (const start of scenariosFor(info.id)) {
+        expect(start.story.length, `${info.id}/${start.id}`).toBeGreaterThan(200);
+      }
+    }
+  });
+});
+
 describe('a chosen catastrophe', () => {
   it('is the one the map gets, whatever the seed would have drawn', () => {
     const all = catastrophesFor('us');

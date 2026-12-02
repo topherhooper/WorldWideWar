@@ -81,6 +81,7 @@ export function Lobby({ view, onChanged }: Props) {
       />
       {view.mapId !== null && (
         <>
+          <h3 className="setup-head tone-map">The map</h3>
           <MapChooser
             mapId={view.mapId}
             canChange={view.mySlot === 0}
@@ -88,6 +89,7 @@ export function Lobby({ view, onChanged }: Props) {
             onChange={(mapId) => void run(() => api.updateConfig(view.id, { mapId }))}
             ballot={ballot('map')}
           />
+          <h3 className="setup-head tone-start">How it starts</h3>
           <ScenarioChooser
             mapId={view.mapId}
             scenarioId={view.map.scenario?.id ?? null}
@@ -97,13 +99,7 @@ export function Lobby({ view, onChanged }: Props) {
             onChange={(scenario) => void run(() => api.updateConfig(view.id, { scenario }))}
             ballot={ballot('start')}
           />
-          {view.map.catastrophe !== undefined && (
-            <aside className="catastrophe">
-              <span>{view.map.catastrophe.year}</span>
-              <strong>{view.map.catastrophe.name}</strong>
-              <p>{view.map.catastrophe.line}</p>
-            </aside>
-          )}
+          <h3 className="setup-head tone-disaster">The catastrophe</h3>
           <CatastropheChooser
             mapId={view.mapId}
             catastropheId={view.map.catastrophe?.id ?? null}
@@ -112,6 +108,7 @@ export function Lobby({ view, onChanged }: Props) {
             onChange={(catastrophe) => void run(() => api.updateConfig(view.id, { catastrophe }))}
             ballot={ballot('catastrophe')}
           />
+          <h3 className="setup-head tone-place">Your place</h3>
           <h3 className="start-title">
             {view.mySlot === null
               ? 'Where everyone wants to start'
