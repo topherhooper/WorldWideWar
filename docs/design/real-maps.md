@@ -51,3 +51,33 @@ and nothing in the engine depended on the cap.
   There is no pinch zoom.
 - Russia is cut at 48°E, the mouth of the Volga. It is still the biggest territory on the
   map by a distance.
+
+## The world
+
+Added 2026-12-02, from the same countries file as Europe. Three things about it are choices
+rather than facts, and each had an alternative that was tried or weighed.
+
+- **Countries are joined, not listed.** The file has 241 of them and most are too small to tap
+  at any size a world fits in. They are joined into 88 territories, about as many as Tennessee:
+  a big country is itself, small neighbours share a name older than their borders (the Levant,
+  Senegambia, the Balkans). Leaving the small ones out instead would have put holes in Africa
+  and Europe. Far islands and specks are left off, which drops Taiwan, Sri Lanka and Cyprus
+  along with the Pacific; that is a limit of what can be tapped, not a view on anything.
+- **Russia and Canada are cut along meridians** (60°E and 110°E; 95°W), and the United States
+  gives up Alaska. Whole, Russia bordered fourteen territories from Scandinavia to Korea and
+  nobody could hold it or leave it alone. The cut is a straight line on the sheet, so the pieces
+  tile exactly; each piece borders only what its own stretch of the frontier touches.
+- **The sheet is Natural Earth, centred on 11°E.** An equal-area sheet was built first and
+  squashed Greenland and Siberia into strips nobody recognises. Centring on 11°E puts the cut
+  through the Bering Strait, so no country is split by the edge of the map, and Alaska meets the
+  Russian Far East by a sea lane across it: the map goes round. So does a second lane, New
+  Zealand to Chile, without which New Zealand is a dead end.
+
+Seats are the square root of population (the Penrose rule) rather than population itself. By
+population China and India hold a third of the house between them and the game is about nothing
+else. A catastrophe on a map that goes round can leave its far ground in several small pieces;
+it then stops a step sooner, until one piece is big enough to be the tenth of the map that
+survives.
+
+The world is drawn wider than the page and dragged, on every screen. Names are shown only
+where they have room.
