@@ -97,21 +97,52 @@ describe('the real maps', () => {
         }
       });
 
-      it('has a storm that takes the edges first and never the middle', () => {
-        const map = realMap(info.id, info.minPlayers, 'storm');
-        expect(map.collapseWaves.length).toBeGreaterThan(0);
-        expect(map.collapseWaves.length).toBeLessThanOrEqual(6);
-        const inWave = map.collapseWaves.flat();
-        expect(new Set(inWave).size).toBe(inWave.length);
-        map.collapseWaves.forEach((wave, index) => {
-          for (const id of wave) expect(map.territories[id]?.wave).toBe(index);
-        });
-        const safe = map.territories.filter((t) => t.wave === -1).map((t) => t.id);
-        expect(safe.length).toBeGreaterThan(1);
-        // What survives is one piece of ground, so the endgame has somewhere to happen.
-        const survivors = new Set(safe);
-        const reach = bfsDistances(map.adjacency, safe[0] as number, (id) => survivors.has(id));
-        expect(safe.every((id) => (reach[id] as number) >= 0)).toBe(true);
+      it('is taken by a real catastrophe, from where it began, and never all of it', () => {
+        const names = new Set<string>();
+        for (let n = 0; n < 40; n++) {
+          const map = realMap(info.id, info.minPlayers, `disaster-${n}`);
+          const disaster = map.catastrophe;
+          if (disaster === undefined) throw new Error('no catastrophe');
+          names.add(disaster.name);
+          expect(disaster.line.length).toBeGreaterThan(10);
+          expect(disaster.origins.length).toBeGreaterThan(0);
+          // It begins where it began: the origin is in the first wave.
+          for (const origin of disaster.origins) expect(map.collapseWaves[0]).toContain(origin);
+          expect(map.collapseWaves.length).toBeGreaterThan(1);
+          expect(map.collapseWaves.length).toBeLessThanOrEqual(6);
+          const inWave = map.collapseWaves.flat();
+          expect(new Set(inWave).size).toBe(inWave.length);
+          map.collapseWaves.forEach((wave, index) => {
+            for (const id of wave) expect(map.territories[id]?.wave).toBe(index);
+          });
+          // It spreads outward: nothing in a later wave is nearer the origin than an earlier one.
+          const steps = disaster.origins
+            .map((origin) => bfsDistances(map.adjacency, origin))
+            .reduce((near, d) => near.map((n2, id) => Math.min(n2, d[id] as number)));
+          for (let w = 1; w < map.collapseWaves.length; w++) {
+            const earlier = Math.max(
+              ...(map.collapseWaves[w - 1] as number[]).map((id) => steps[id] as number),
+            );
+            const later = Math.min(
+              ...(map.collapseWaves[w] as number[]).map((id) => steps[id] as number),
+            );
+            expect(later).toBeGreaterThan(earlier);
+          }
+          // What it never reaches is one piece of ground, a tenth of the map or more.
+          const safe = map.territories.filter((t) => t.wave === -1).map((t) => t.id);
+          expect(safe.length).toBeGreaterThanOrEqual(Math.max(3, Math.ceil(info.territories / 10)));
+          const survivors = new Set(safe);
+          const reach = bfsDistances(map.adjacency, safe[0] as number, (id) => survivors.has(id));
+          expect(safe.every((id) => (reach[id] as number) >= 0)).toBe(true);
+        }
+        // Different games draw different ones.
+        expect(names.size).toBeGreaterThan(1);
+      });
+
+      it('draws the same catastrophe for the same seed', () => {
+        expect(realMap(info.id, info.minPlayers, 'again').catastrophe).toEqual(
+          realMap(info.id, info.minPlayers, 'again').catastrophe,
+        );
       });
 
       it('plays a whole game of bots without falling over, small table and full', () => {

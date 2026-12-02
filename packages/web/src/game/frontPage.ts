@@ -45,6 +45,9 @@ export function frontPage(
 ): FrontPage {
   const place = (id: number) => map.territories[id]?.name ?? 'somewhere';
   const paper = PAPERS[map.mapId ?? ''] ?? 'The World Herald';
+  // What takes the land: a named catastrophe on a real map, a storm on a made-up one.
+  const disaster = map.catastrophe?.name ?? 'The storm';
+  const theDisaster = map.catastrophe?.name.replace(/^The /, 'the ') ?? 'the storm';
 
   // ── what happened, by section ──
   const politics: string[] = [];
@@ -98,7 +101,7 @@ export function frontPage(
     if (w.kind === 'storm') {
       stormTook += w.territories.length;
       weather.push(
-        `The storm swallowed ${list(w.territories.map(place))}${w.armiesLost > 0 ? `, and ${w.armiesLost} ${w.armiesLost === 1 ? 'army' : 'armies'} with ${w.territories.length === 1 ? 'it' : 'them'}` : ''}.`,
+        `${disaster} swallowed ${list(w.territories.map(place))}${w.armiesLost > 0 ? `, and ${w.armiesLost} ${w.armiesLost === 1 ? 'army' : 'armies'} with ${w.territories.length === 1 ? 'it' : 'them'}` : ''}.`,
       );
     } else if (w.kind === 'storm_warning') {
       weather.push(
@@ -209,7 +212,7 @@ export function frontPage(
   if (stormTook > 0) {
     return {
       ...base,
-      headline: `${stormTook === 1 ? 'One place is' : `${stormTook} places are`} lost to the storm`,
+      headline: `${stormTook === 1 ? 'One place is' : `${stormTook} places are`} lost to ${theDisaster}`,
       deck: 'The map is smaller than it was yesterday.',
       lead: null,
     };

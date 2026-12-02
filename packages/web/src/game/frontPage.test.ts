@@ -48,7 +48,7 @@ const battle = (
 });
 const page = (r: TurnReport) => frontPage(r, map, seat);
 /** The same map without its id: what a made-up world looks like to the paper. */
-const { mapId: _real, ...madeUp } = map;
+const { mapId: _real, catastrophe: _disaster, ...madeUp } = map;
 
 describe('the front page', () => {
   it('is named for the map', () => {
@@ -133,8 +133,19 @@ describe('the front page', () => {
         ],
       }),
     );
-    expect(storm.headline).toBe('2 places are lost to the storm');
-    expect(storm.weather[0]).toBe('The storm swallowed Maine and Florida, and 3 armies with them.');
+    // On a real map what took them has a name; on a made-up world it is still the storm.
+    const name = map.catastrophe?.name ?? '';
+    expect(storm.headline).toBe(`2 places are lost to ${name.replace(/^The /, 'the ')}`);
+    expect(storm.weather[0]).toBe(`${name} swallowed Maine and Florida, and 3 armies with them.`);
+    const old = frontPage(
+      report({
+        world: [{ kind: 'storm', wave: 0, territories: [id('Maine')], armiesLost: 0 }],
+      }),
+      madeUp,
+      seat,
+    );
+    expect(old.headline).toBe('One place is lost to the storm');
+    expect(old.weather[0]).toBe('The storm swallowed Maine.');
 
     expect(page(report({ pacts: [pact({ streak: 4 })] })).headline).toBe(
       'Alice and Bob: four turns of peace',

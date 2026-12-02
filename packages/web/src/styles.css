@@ -154,6 +154,34 @@
   background: #fff;
   transform: rotate(-1deg) scale(1.02);
 }
+/* What is coming for this map: a named catastrophe, in the colours of a warning. */
+.catastrophe {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.4rem 0 1rem;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #3a2350, #7a2a1c);
+  color: #fff;
+}
+.catastrophe span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ffcf5c;
+}
+.catastrophe strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 6vw, 2.2rem);
+  line-height: 1.05;
+}
+.catastrophe p {
+  margin: 0.2rem 0 0;
+}
+.catastrophe-how {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
 .start-title {
   margin: 1rem 0 0.5rem;
   font-size: 1.35rem;
