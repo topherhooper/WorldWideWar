@@ -5,6 +5,8 @@ import { validateStructure } from '../mapgen/validate.js';
 import { rulesFor } from '../constants.js';
 import { cityIncomeFor, computeIncome } from '../income.js';
 import { createInitialState } from '../setup.js';
+import { emptyOrders } from '../orders.js';
+import { resolveTurn } from '../resolve.js';
 import { playBotGame } from '../simulate.js';
 import { assignStarts, draftOrder, pickProblem, REAL_MAPS, realMap, realMapInfo } from './real.js';
 
@@ -157,6 +159,58 @@ describe('the real maps', () => {
       });
     });
   }
+});
+
+describe('rivers and mountains', () => {
+  it('run along the borders they really follow', () => {
+    const us = realMap('us', 2, 'barriers');
+    const between = (map: typeof us, one: string, other: string) =>
+      map.edges.find(
+        (e) => [e.a, e.b].includes(idOf(map, one)) && [e.a, e.b].includes(idOf(map, other)),
+      )?.barrier;
+    expect(between(us, 'Arkansas', 'Tennessee')).toBe('river');
+    expect(between(us, 'North Carolina', 'Tennessee')).toBe('mountain');
+    expect(between(us, 'Kansas', 'Nebraska')).toBeUndefined();
+    const europe = realMap('europe', 2, 'barriers');
+    expect(between(europe, 'France', 'Spain')).toBe('mountain');
+    expect(between(europe, 'France', 'Germany')).toBe('river');
+    // A sea lane is never one.
+    expect(europe.edges.filter((e) => e.kind === 'sea' && e.barrier !== undefined)).toEqual([]);
+    for (const info of REAL_MAPS) {
+      const map = realMap(info.id, info.minPlayers, 'barriers');
+      expect(map.edges.some((e) => e.barrier !== undefined)).toBe(true);
+    }
+  });
+
+  it('cost an attacker a quarter of what crosses, and a defender nothing', () => {
+    const map = realMap('us', 2, 'barrier-fight');
+    const rules = rulesFor(2);
+    const [tn, ar, ky] = ['Tennessee', 'Arkansas', 'Kentucky'].map((n) => idOf(map, n)) as [
+      number,
+      number,
+      number,
+    ];
+    // The same attack, eight armies on four, once across the Mississippi and once not.
+    const fight = (from: number) => {
+      const state = createInitialState(map, rules);
+      state.owner.fill(null);
+      state.armies.fill(0);
+      state.owner[from] = 0;
+      state.armies[from] = 9;
+      state.owner[tn] = 1;
+      state.armies[tn] = 4;
+      state.capital = [from, tn];
+      const orders = [
+        { ...emptyOrders(0), units: [{ kind: 'MOVE' as const, from, to: tn, count: 8 }] },
+        emptyOrders(1),
+      ];
+      const { report } = resolveTurn(state, orders, { seed: 'barrier-fight', map, rules });
+      const battle = report.battles.find((b) => b.territory === tn);
+      return battle?.sides.find((side) => side.slot === 0)?.effective;
+    };
+    expect(fight(ky)).toBe(8);
+    expect(fight(ar)).toBe(6);
+  });
 });
 
 describe('cities', () => {

@@ -29,6 +29,11 @@ export interface MapEdge {
   a: TerritoryId;
   b: TerritoryId;
   kind: EdgeKind;
+  /**
+   * A river or a mountain range along this border, on a real map. Armies attacking across it
+   * fight at a disadvantage (resolve.ts). Absent on an ordinary border.
+   */
+  barrier?: 'river' | 'mountain';
 }
 
 export interface Region {
