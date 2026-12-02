@@ -18,6 +18,15 @@ export {
 export { generateMap, MAX_PLAYERS, MIN_PLAYERS } from './mapgen/generate.js';
 export { WORLD_RADIUS } from './mapgen/points.js';
 export {
+  assignStarts,
+  DEFAULT_MAP_ID,
+  pickProblem,
+  REAL_MAPS,
+  realMap,
+  realMapInfo,
+  type RealMapInfo,
+} from './maps/real.js';
+export {
   makeLayout,
   perWedgeFor,
   rotate,

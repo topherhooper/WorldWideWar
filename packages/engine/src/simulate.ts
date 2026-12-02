@@ -41,6 +41,8 @@ export interface SimulateOptions {
   rules?: RuleConfig;
   /** Retain every turn report; off by default to keep bulk runs cheap. */
   keepHistory?: boolean;
+  /** Play on this map instead of generating one: a real map, with its starts already set. */
+  map?: GeneratedMap;
 }
 
 export interface GameSummary {
@@ -81,7 +83,7 @@ export function playBotGame(options: SimulateOptions): GameSummary {
   const rules = options.rules ?? rulesFor(playerCount);
   const difficulty = options.difficulty ?? 'normal';
 
-  const map = generateMap(seed, playerCount);
+  const map = options.map ?? generateMap(seed, playerCount);
   let state = createInitialState(map, rules);
 
   if (rules.contest === 'tiers') {
