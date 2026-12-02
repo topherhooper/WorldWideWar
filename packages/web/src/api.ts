@@ -13,6 +13,7 @@ import type {
   SacreGameView,
   SubmitOrdersRequest,
   SubmitOrdersResponse,
+  LobbyVoteRequest,
   UpdateConfigRequest,
   UpdatePartyConfigRequest,
   UpdateSacreConfigRequest,
@@ -37,6 +38,8 @@ export const api = {
   /** Where a seated player would like to start: up to three places, best first. */
   pickStart: (id: string, territories: number[]) =>
     apiFetch<GameView>('POST', `/api/games/${id}/pick`, { territories }),
+  voteLobby: (id: string, vote: LobbyVoteRequest) =>
+    apiFetch<GameView>('POST', `/api/games/${id}/vote`, vote),
   updateConfig: (id: string, req: UpdateConfigRequest) =>
     apiFetch<GameView>('POST', `/api/games/${id}/config`, req),
   resolveNow: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/resolve`),

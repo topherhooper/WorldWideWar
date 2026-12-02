@@ -78,6 +78,10 @@ export interface WarGameDoc extends GameDocBase {
    * number is the one-place form written before the ranked draft.
    */
   picks?: Record<string, number | number[]>;
+  /** The catastrophe the host chose for this map, if they chose one. */
+  catastropheId?: string;
+  /** Lobby only: what each seat would like the host to choose, by slot. */
+  votes?: Record<string, { map?: string; catastrophe?: string; start?: string }>;
 }
 
 export interface PartyGameDoc extends GameDocBase {

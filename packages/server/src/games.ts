@@ -9,6 +9,7 @@ import {
   MAX_START_CHOICES,
   MIN_TURN_CAP,
   assignStarts,
+  catastrophesFor,
   createInitialState,
   decideTiersList,
   draftOrder,
@@ -37,6 +38,7 @@ import type {
   SubmitOrdersRequest,
   SubmitOrdersResponse,
   GameHistoryView,
+  LobbyVoteRequest,
   PickStartRequest,
   UpdateConfigRequest,
 } from './api-types.js';
@@ -249,6 +251,10 @@ export async function getView(
         : [],
     draftOrder:
       game.status === 'lobby' && game.mapId !== undefined ? draftOrder(parseMap(game)) : [],
+    votes:
+      game.status === 'lobby' && game.mapId !== undefined
+        ? game.seats.map((_, slot) => game.votes?.[String(slot)] ?? {})
+        : [],
     state: state === null ? null : redact(state, mySlot),
     mySlot,
     myOrders,
@@ -480,6 +486,19 @@ export async function updateConfig(
         throw new HttpError(400, `${scenario.name} has ${scenario.powers} powers, one to a player`);
       }
     }
+    // So does a chosen catastrophe: another map draws its own.
+    const catastropheId =
+      req.catastrophe !== undefined
+        ? req.catastrophe
+        : mapId === game.mapId
+          ? (game.catastropheId ?? null)
+          : null;
+    if (
+      catastropheId !== null &&
+      (mapId === undefined || !catastrophesFor(mapId).some((c) => c.id === catastropheId))
+    ) {
+      throw new HttpError(400, 'unknown catastrophe');
+    }
     const turnMinutes = req.turnMinutes ?? game.turnMinutes;
     const turnCap = req.turnCap ?? effectiveRules(game).turnCap;
     if (!Number.isInteger(playerCount) || playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
@@ -510,7 +529,8 @@ export async function updateConfig(
     if (
       playerCount !== game.playerCount ||
       mapId !== game.mapId ||
-      scenarioId !== (game.scenarioId ?? null)
+      scenarioId !== (game.scenarioId ?? null) ||
+      catastropheId !== (game.catastropheId ?? null)
     ) {
       if (game.seats.slice(playerCount).some((seat) => seat !== null)) {
         throw new HttpError(409, 'players are already seated beyond that count');
@@ -519,9 +539,20 @@ export async function updateConfig(
       game.mapJson = serializeMap(
         mapId === undefined
           ? generateMap(randomUUID(), playerCount)
-          : realMap(mapId, playerCount, randomUUID(), scenarioId),
+          : realMap(mapId, playerCount, randomUUID(), scenarioId, catastropheId),
       );
+      // Votes for a catastrophe or a start were about the old map.
+      if (mapId !== game.mapId && game.votes !== undefined) {
+        game.votes = Object.fromEntries(
+          Object.entries(game.votes).map(([slot, vote]) => [
+            slot,
+            vote.map === undefined ? {} : { map: vote.map },
+          ]),
+        );
+      }
       if (mapId !== undefined) game.mapId = mapId;
+      if (catastropheId === null) delete game.catastropheId;
+      else game.catastropheId = catastropheId;
       if (scenarioId === null) delete game.scenarioId;
       else game.scenarioId = scenarioId;
       // Picks were for the old map or the old table.
@@ -569,6 +600,46 @@ export async function getHistory(
     })
     .sort((a, b) => a.turn - b.turn);
   return { frames };
+}
+
+/**
+ * A seated player says what they would like the host to choose: the map, its catastrophe, how
+ * it starts. Nothing changes but the tally everyone sees; the host still decides.
+ */
+export async function voteLobby(
+  db: Firestore,
+  gameId: string,
+  user: AuthedUser,
+  req: LobbyVoteRequest,
+): Promise<GameView> {
+  const doc = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(games(db).doc(gameId));
+    if (!snap.exists) throw new HttpError(404, 'game not found');
+    const game = asWarDoc(snap.data() as GameDoc, 'lobby to vote in');
+    if (game.status !== 'lobby') throw new HttpError(409, 'game already started');
+    const mapId = game.mapId;
+    if (mapId === undefined) throw new HttpError(409, 'this lobby has nothing to vote on');
+    const slot = slotOf(game, user.uid);
+    if (slot === null) throw new HttpError(403, 'not seated in this game');
+
+    const known = {
+      map: (id: string) => realMapInfo(id) !== null,
+      catastrophe: (id: string) => catastrophesFor(mapId).some((c) => c.id === id),
+      start: (id: string) => id === 'free' || scenariosFor(mapId).some((s) => s.id === id),
+    };
+    const vote = { ...(game.votes?.[String(slot)] ?? {}) };
+    for (const key of ['map', 'catastrophe', 'start'] as const) {
+      const wanted = req?.[key];
+      if (wanted === undefined) continue;
+      if (wanted === null) delete vote[key];
+      else if (typeof wanted === 'string' && known[key](wanted)) vote[key] = wanted;
+      else throw new HttpError(400, `unknown ${key}`);
+    }
+    game.votes = { ...(game.votes ?? {}), [String(slot)]: vote };
+    tx.set(games(db).doc(gameId), game);
+    return game;
+  });
+  return getView(db, gameId, user, doc);
 }
 
 /**

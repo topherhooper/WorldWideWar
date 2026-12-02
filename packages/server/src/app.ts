@@ -8,6 +8,7 @@ import type {
   SubmitLobbyListRequest,
   SubmitOrdersRequest,
   TakePartySeatRequest,
+  LobbyVoteRequest,
   PickStartRequest,
   UpdateConfigRequest,
   UpdatePartyConfigRequest,
@@ -27,6 +28,7 @@ import {
   getHistory,
   joinGame,
   pickStart,
+  voteLobby,
   listGames,
   readReport,
   resolveNow,
@@ -403,6 +405,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       api.post('/games/:id/pick', async (req) => {
         const { id } = req.params as { id: string };
         return pickStart(db, id, req.user, (req.body ?? {}) as PickStartRequest);
+      });
+
+      // What a seated player would like the host to choose in the lobby.
+      api.post('/games/:id/vote', async (req) => {
+        const { id } = req.params as { id: string };
+        return voteLobby(db, id, req.user, (req.body ?? {}) as LobbyVoteRequest);
       });
 
       api.post('/games/:id/resolve', async (req) => {

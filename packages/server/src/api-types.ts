@@ -100,6 +100,12 @@ export interface WarGameView {
    * map is made. Empty outside the lobby of a real map.
    */
   draftOrder: number[];
+  /**
+   * What each seat has voted for, by slot; an empty object for a seat with no votes. The host
+   * decides, and the votes are only what the table would like. Empty outside the lobby of a
+   * real map.
+   */
+  votes: LobbyVote[];
   /** Redacted for the viewer; null while in lobby. */
   state: GameState | null;
   mySlot: number | null;
@@ -214,6 +220,8 @@ export interface UpdateConfigRequest {
    * draft. Changing the map goes back to a free draft unless one is named for the new map.
    */
   scenario?: string | null;
+  /** Choose the map's catastrophe. Changing the map draws a new one by chance. */
+  catastrophe?: string;
   turnMinutes?: number;
   turnCap?: number;
 }
@@ -236,6 +244,24 @@ export interface GameHistoryView {
  * A seated player saying where they would like to start: up to three places, best first.
  * An empty list takes it all back. `territory` is the one-place form older pages send.
  */
+/**
+ * What one seat would like the host to choose, in the lobby of a real map. `start` is a
+ * scenario id, or 'free' for a free draft. The catastrophe and the start are for the map the
+ * game is on now, and are forgotten when the host changes it.
+ */
+export interface LobbyVote {
+  map?: string;
+  catastrophe?: string;
+  start?: string;
+}
+
+/** Cast, change or (with null) take back a vote. A field left out is left as it was. */
+export interface LobbyVoteRequest {
+  map?: string | null;
+  catastrophe?: string | null;
+  start?: string | null;
+}
+
 export interface PickStartRequest {
   territories?: number[];
   territory?: number | null;

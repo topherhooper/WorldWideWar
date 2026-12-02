@@ -244,6 +244,8 @@ export interface ScenarioInfo {
   name: string;
   year: string;
   line: string;
+  /** The moment it starts from, in a paragraph. */
+  story: string;
   /** How many seats it can take: one to a power. */
   powers: number;
 }
@@ -255,6 +257,7 @@ export function scenariosFor(mapId: string): ScenarioInfo[] {
     name,
     year,
     line,
+    story: SCENARIO_STORIES[mapId]?.[id] ?? '',
     powers: powers.length,
   }));
 }
@@ -692,10 +695,10 @@ const CATASTROPHES: Record<
       origins: ['Portugal'],
     },
     {
-      id: 'north-sea-1953',
-      name: 'The North Sea Flood',
-      year: '1953',
-      line: 'A storm tide came over the dykes in the night.',
+      id: 'christmas-flood',
+      name: 'The Christmas Flood',
+      year: '1717',
+      line: 'A storm tide came over the dykes on Christmas night.',
       origins: ['Netherlands'],
     },
   ],
@@ -849,6 +852,98 @@ function spreadWaves(
 }
 
 /**
+ * The longer telling of each catastrophe and each historical start, for the lobby, where
+ * people read before they choose. Keyed by map, then by id. Written from memory and kept to
+ * what is well attested; figures are the commonly given ones.
+ */
+const CATASTROPHE_STORIES: Record<string, Record<string, string>> = {
+  us: {
+    'dust-bowl':
+      'High wheat prices in the 1910s and 20s brought the plough to millions of acres of shortgrass prairie on the southern plains. When drought came in 1931 there was nothing left to hold the soil down. On Black Sunday, 14 April 1935, a wall of dust crossed Oklahoma and the Texas panhandle and turned the afternoon to night; the year before, dust from the plains had fallen on ships out in the Atlantic. By 1940 some two and a half million people had left the plains states.',
+    'mississippi-1927':
+      'After months of rain the levees failed in well over a hundred places between Illinois and the Gulf. Water covered about 27,000 square miles, thirty feet deep in places, and stayed into the summer. More than 600,000 people were driven from their homes, most of them Black families of the Delta, many held in camps on the levees. It led to the Flood Control Act of 1928, and it sent a great many of those families north for good.',
+    'san-francisco-1906':
+      'At 5:12 on the morning of 18 April 1906 the San Andreas Fault slipped along nearly 300 miles. The shaking lasted less than a minute. The fires lasted three days, fed by broken gas mains while the water mains lay broken too. About 3,000 people died, some 28,000 buildings were lost, and more than half of the city’s 400,000 people were left without a home.',
+    'new-madrid':
+      'Between December 1811 and February 1812 three earthquakes of about magnitude 7 struck the Mississippi valley near New Madrid, Missouri, with thousands of aftershocks between them. They are said to have rung church bells as far away as Boston. The river ran backwards for a few hours, islands vanished, and the ground dropped far enough in Tennessee to make a lake. Few died, only because few people lived there yet.',
+    'galveston-1900':
+      'Galveston was the richest port in Texas, built on a sandbar less than nine feet above the sea. On 8 September 1900 a hurricane pushed a surge of fifteen feet across the whole island. Between 6,000 and 12,000 people died; it is still the deadliest natural disaster in the history of the United States. The city raised itself behind a seawall afterwards, but the trade had already gone up the bayou to Houston.',
+  },
+  europe: {
+    'black-death':
+      'Genoese galleys from the Black Sea brought plague to Messina in October 1347. Within five years it had reached every corner of Europe and killed somewhere between a third and a half of its people. Whole villages were left empty. With so few hands to work the land, wages rose, and in the west serfdom began to come apart.',
+    laki: 'On 8 June 1783 a fissure 27 kilometres long opened in the south of Iceland and poured out lava and gas for eight months. The poisoned grass killed more than half of Iceland’s livestock, and the famine that followed killed about a fifth of its people. A sulphurous haze lay over Europe all that summer and people died of it as far away as England. The bitter winter and failed harvests that came after are sometimes counted among the troubles that brought France to 1789.',
+    'lisbon-1755':
+      'On the morning of 1 November 1755, with the churches full for All Saints’ Day, one of the strongest earthquakes Europe has known struck off the coast of Portugal. Forty minutes later the sea came up the Tagus, and then fires burned for days. Tens of thousands died and most of Lisbon was destroyed. Voltaire wrote Candide in its shadow, and the rebuilding under the Marquis of Pombal gave Europe some of its first buildings designed to stand through an earthquake.',
+    'christmas-flood':
+      'On the night of 24 December 1717 a north-westerly gale drove the North Sea over the dykes from the Netherlands to Denmark. Around 14,000 people drowned, most of them asleep, in the low marshes of Groningen, East Frisia and Schleswig-Holstein, along with their cattle. Whole parishes were under water into the new year, and a second storm tide in February undid what had been mended.',
+  },
+  tennessee: {
+    'new-madrid':
+      'The earthquakes that shook Missouri in the winter of 1811–12 dropped a stretch of forest in Tennessee’s northwest corner by several feet. The Mississippi, which ran backwards for a few hours, poured in, and the drowned cypress woods became Reelfoot Lake. This was Chickasaw country then, and the lake carries the name of a chief in a legend told about that winter.',
+    'yellow-fever-1878':
+      'Yellow fever came up the Mississippi from New Orleans in the summer of 1878. More than half of the 47,000 people of Memphis fled within days. Of those who stayed, about 17,000 caught it and more than 5,000 died. The city went bankrupt and gave up its charter the next year, and then rebuilt itself around one of the first modern sewer systems in the country.',
+    'flood-1867':
+      'In March 1867, after days of rain on melting snow, the Tennessee River rose to about 58 feet at Chattanooga, nearly twice its flood stage and the highest ever measured there. The middle of the town was under water, the military bridge left from the war was carried away, and boats went down Market Street. It is the flood the dams of the Tennessee Valley Authority were later built to hold.',
+  },
+  world: {
+    krakatoa:
+      'On 27 August 1883 the volcano in the Sunda Strait, between Java and Sumatra, exploded with a sound heard nearly 3,000 miles away on the island of Rodrigues. Waves a hundred feet high destroyed 165 towns and villages along the coasts and killed more than 36,000 people. Its ash went round the globe, cooled the summers that followed, and turned sunsets red for years.',
+    justinian:
+      'Plague appeared at Pelusium, at the mouth of the Nile, in 541 and reached Constantinople with the grain fleet the next spring. At its height the capital is said to have buried thousands a day; the emperor Justinian caught it and lived. It came back in waves for two centuries. How many it killed is still argued over, with the older estimates running to tens of millions.',
+    'lisbon-1755':
+      'On the morning of 1 November 1755, with the churches full for All Saints’ Day, one of the strongest earthquakes Europe has known struck off the coast of Portugal. Forty minutes later the sea came up the Tagus, and then fires burned for days. Tens of thousands died and most of Lisbon was destroyed. The waves crossed the Atlantic to the Caribbean, and the news shook the confidence of a whole century: Voltaire wrote Candide in its shadow.',
+    laki: 'On 8 June 1783 a fissure 27 kilometres long opened in the south of Iceland and poured out lava and gas for eight months. The poisoned grass killed more than half of Iceland’s livestock, and the famine that followed killed about a fifth of its people. Its haze lay over the whole north that summer, and the cold and failed harvests that came after were felt from Europe to the Nile.',
+    'shaanxi-1556':
+      'On the night of 23 January 1556 an earthquake struck the valley of the Wei River in Shaanxi. Millions of people there lived in yaodongs, homes cut into cliffs of soft loess, and the cliffs came down on them as they slept. The records of the Ming court count some 830,000 dead. It is the deadliest earthquake in recorded history.',
+    'kanto-1923':
+      'Two minutes before noon on 1 September 1923 an earthquake struck beneath Sagami Bay. Cooking fires spread through the wooden streets of Tokyo and Yokohama and joined into firestorms; one of them killed some 38,000 people sheltering together on a single open ground. More than 100,000 died in all. In the panic afterwards, rumour turned on the Koreans living in the city, and mobs murdered thousands of them.',
+    cocoliztli:
+      'In 1545 an illness the Aztecs called cocoliztli, the pestilence, broke out in the highlands of New Spain: fever, bleeding, and death within days. Over the next few years it killed perhaps twelve to fifteen million people, most of those whom smallpox had spared a generation earlier. What it was is still argued; a strain of salmonella found in burials from those years is the leading suspect.',
+  },
+};
+
+const SCENARIO_STORIES: Record<string, Record<string, string>> = {
+  us: {
+    '1861':
+      'In June 1858 Abraham Lincoln told the Republicans of Illinois that a house divided against itself cannot stand. Two and a half years later he was elected president without a single electoral vote from the South, and by February 1861 seven states had left the Union; four more followed after Fort Sumter in April. Here the country starts already in its pieces: the Union and the Confederacy, the border states both of them wanted, Texas and California far from either, New England and the Old Northwest, and the territories still to be decided. Every player is one of them, and starts where it did.',
+  },
+  europe: {
+    '1914':
+      'By 1914 the great powers of Europe had bound themselves into two camps: France, Russia and Britain in one; Germany and Austria-Hungary in the other, with Italy pledged to them and the Ottoman Empire courted by both. On 28 June the heir to the Austrian throne was shot in Sarajevo. Within six weeks the promises had been called in one after another and the continent was at war. Here the seven start where they stood that summer. The alliances are yours to make again, or not.',
+  },
+  tennessee: {
+    cities:
+      'Tennessee counts itself as three states in one: the mountains of the East, the rolling Middle, and the West along the Mississippi, the three stars on its flag. Each has a capital in all but name, Knoxville, Nashville and Memphis, with Chattanooga keeping the southern gate. Here every player is one of the state’s cities and starts in its own county; the smaller cities join as the table grows.',
+  },
+  world: {
+    '1900':
+      'In 1900 a handful of capitals ruled most of the earth. Britain alone held about a fifth of it; Africa had been divided at a conference table in Berlin fifteen years before; and an army of eight nations was marching on Beijing to put down the Boxers. The old empires, Qing, Ottoman and Persian, were being picked at. The new ones, Germany, Japan and the United States, wanted their share. Abyssinia had just beaten Italy at Adwa to stay free. Every player is one of the twelve.',
+  },
+};
+
+/** A catastrophe a map can be given, as the lobby lists it. */
+export interface CatastropheInfo {
+  id: string;
+  name: string;
+  year: string;
+  line: string;
+  /** What happened, in a paragraph. */
+  story: string;
+}
+
+/** The catastrophes of a map, any of which a game on it may draw or its host may choose. */
+export function catastrophesFor(mapId: string): CatastropheInfo[] {
+  return (CATASTROPHES[mapId] ?? []).map(({ id, name, year, line }) => ({
+    id,
+    name,
+    year,
+    line,
+    story: CATASTROPHE_STORIES[mapId]?.[id] ?? '',
+  }));
+}
+
+/**
  * A real map, ready for a lobby of `playerCount`. Its starts are a first guess, spread as far
  * apart as the map allows; `assignStarts` replaces them with what the players picked.
  */
@@ -857,6 +952,7 @@ export function realMap(
   playerCount: number,
   seed: string,
   scenarioId?: string | null,
+  catastropheId?: string | null,
 ): GeneratedMap {
   const data = dataFor(mapId);
   if (data === null) throw new Error(`unknown map ${mapId}`);
@@ -894,7 +990,12 @@ export function realMap(
   }
   const adjacency = buildAdjacency(data.territories.length, edges);
   // Which catastrophe this game gets, by its seed: the lobby shows it before anyone picks.
-  const drawn = substream(seed, 'catastrophe').pick(CATASTROPHES[mapId] ?? []);
+  // Unless the host chose one.
+  const drawn =
+    catastropheId === undefined || catastropheId === null
+      ? substream(seed, 'catastrophe').pick(CATASTROPHES[mapId] ?? [])
+      : (CATASTROPHES[mapId] ?? []).find((c) => c.id === catastropheId);
+  if (drawn === undefined) throw new Error(`unknown catastrophe ${catastropheId}`);
   const idByName = new Map(data.territories.map((t, id) => [t.n, id]));
   const origins = drawn.origins.map((name) => {
     const id = idByName.get(name);

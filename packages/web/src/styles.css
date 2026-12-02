@@ -174,6 +174,191 @@
   background: #fff;
   transform: rotate(-1deg) scale(1.02);
 }
+/* Votes: a dot for each voter, in their colour, on the option they want. */
+.voters {
+  display: inline-flex;
+  gap: 0.2rem;
+  align-items: center;
+}
+.voters i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  animation: vote-drop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes vote-drop {
+  from {
+    transform: translateY(-0.6rem) scale(0.4);
+    opacity: 0;
+  }
+}
+.map-chooser button {
+  position: relative;
+}
+.map-chooser .voters {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.5rem;
+}
+.map-chooser .voters i {
+  width: 1rem;
+  height: 1rem;
+}
+.map-chooser button.is-my-vote,
+.scenario-chooser button.is-my-vote {
+  opacity: 1;
+  border-style: dashed;
+  border-color: var(--accent, #5e367c);
+}
+@media (prefers-reduced-motion: reduce) {
+  .voters i {
+    animation: none;
+  }
+}
+/* The lobby's decisions, one after another: each begins with a tab in its own colour and a
+   rule across the page, so the map, the start, the catastrophe and your place read as four
+   things and not one list. */
+.setup-head {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 2.2rem 0 0.8rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #2a1c3d;
+}
+.setup-head::before {
+  content: '';
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--tab);
+  flex: none;
+}
+.setup-head::after {
+  content: '';
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--tab), transparent);
+}
+.setup-head.tone-map {
+  --tab: #e3b93a;
+}
+.setup-head.tone-start {
+  --tab: #6cc3cf;
+}
+.setup-head.tone-disaster {
+  --tab: #c2437a;
+}
+.setup-head.tone-place {
+  --tab: #9cc77e;
+}
+.setup-head + .map-chooser,
+.setup-head + .start-title {
+  margin-top: 0;
+}
+@media (min-width: 48rem) {
+  .choices {
+    grid-template-columns: 1fr 1fr;
+  }
+  .choice.is-on {
+    grid-column: 1 / -1;
+  }
+}
+.choices {
+  align-items: start;
+}
+/* The start and the catastrophe: each option a row that opens to tell its history. The one
+   chosen is a full card, open, in the colours of its kind. */
+.choices {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+}
+.choice {
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.choice > button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.8rem 0.2rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  box-shadow: none;
+}
+.choice > button span:first-child {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.choice > button strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+.choice > button .voters {
+  margin-left: auto;
+}
+.choice details {
+  padding: 0 0.8rem 0.5rem;
+}
+.choice summary {
+  font-size: 0.82rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.choice details p {
+  margin: 0.4rem 0 0;
+  max-width: 62ch;
+  line-height: 1.5;
+}
+.choice .choice-line {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+.choice.is-my-vote {
+  border-style: dashed;
+  border-color: var(--accent, #5e367c);
+}
+.choice.is-on {
+  border-color: #ffcf5c;
+  color: #fff;
+}
+.choices-disaster .choice.is-on {
+  background: linear-gradient(135deg, #3a2350, #7a2a1c);
+}
+.choices-start .choice.is-on {
+  background: linear-gradient(135deg, #2a1c3d, #1f5d68);
+}
+.choice.is-on > button {
+  padding-top: 0.8rem;
+}
+.choice.is-on > button span:first-child,
+.choice.is-on summary {
+  color: #ffcf5c;
+}
+.choice.is-on > button strong {
+  font-size: clamp(1.4rem, 5.5vw, 2rem);
+  line-height: 1.05;
+}
+.choice.is-on details {
+  padding-bottom: 0.9rem;
+}
 /* How it starts: a free draft, or a moment in history. */
 .scenario-chooser {
   display: flex;
