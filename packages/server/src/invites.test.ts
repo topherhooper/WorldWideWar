@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { HttpError, type AuthedUser } from './games.js';
+import { createGame, HttpError, type AuthedUser } from './games.js';
 import {
   cancelInvite,
   createInvite,
@@ -417,8 +417,110 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
       expect(mailer.sent[1].text).not.toContain('How to play');
     });
 
+    it('describes how the game is played, so an invitation can start out that shape', async () => {
+      const party = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      expect((await inviteForGame(db, party)).game.plan).toMatchObject({
+        online: false,
+        days: null,
+        hours: 3,
+        title: 'Mystery dinner',
+      });
+      const war = await createGame(db, alice, { presetId: 'pact' });
+      const plan = (await inviteForGame(db, war)).game.plan;
+      // A turn a day for ten turns: ten days, apart, a couple of minutes each.
+      expect(plan).toMatchObject({ online: true, days: 10, hours: null });
+      expect(plan.title).toBe('Alliances: a 10-day game');
+      const quick = await createGame(db, alice, { presetId: 'pact-blitz' });
+      expect((await inviteForGame(db, quick)).game.plan).toMatchObject({
+        online: true,
+        days: null,
+        hours: 8,
+      });
+    });
+
     it('leaves an ordinary invite with no game', async () => {
       expect((await getInvitePublic(db, await make())).game).toBeNull();
+    });
+  });
+
+  describe('a flexible invite', () => {
+    const base = {
+      title: 'Ten days of war',
+      startsAt: iso(48 * HOUR),
+      timeZone: 'America/Chicago',
+    };
+
+    it('can be online, over several days, and say how much time it takes', async () => {
+      const { id } = await createInvite(db, alice, {
+        ...base,
+        online: true,
+        link: 'https://meet.example.test/abc',
+        days: 10,
+        takes: 'A couple of minutes a day',
+        where: 'ignored when online',
+        endsAt: iso(50 * HOUR),
+      });
+      const page = await getInvitePublic(db, id);
+      expect(page).toMatchObject({
+        online: true,
+        link: 'https://meet.example.test/abc',
+        days: 10,
+        takes: 'A couple of minutes a day',
+        where: '',
+        endsAt: null,
+      });
+      await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes' });
+      const text = mailer.sent[0].text;
+      expect(text).toContain('then for about 10 days');
+      expect(text).toContain('Where: Online, from wherever you are');
+      expect(text).toContain('Link: https://meet.example.test/abc');
+      expect(text).toContain('Takes: A couple of minutes a day');
+    });
+
+    it('refuses a link that is not https, and a run that is not 2 to 60 days', async () => {
+      const bad = (extra: object) => statusOf(createInvite(db, alice, { ...base, ...extra }));
+      expect(await bad({ online: true, link: 'http://meet.example.test' })).toBe(400);
+      expect(await bad({ online: true, link: 'javascript:alert(1)' })).toBe(400);
+      expect(await bad({ days: 1 })).toBe(400);
+      expect(await bad({ days: 61 })).toBe(400);
+      expect(await bad({ days: 2.5 })).toBe(400);
+      // A link is only kept for something online.
+      const { id } = await createInvite(db, alice, {
+        ...base,
+        link: 'https://x.test',
+        where: 'Ours',
+      });
+      expect(await getInvitePublic(db, id)).toMatchObject({
+        online: false,
+        link: '',
+        where: 'Ours',
+      });
+    });
+
+    it('an ordinary invite reads as one sitting at a place', async () => {
+      expect(await getInvitePublic(db, await make())).toMatchObject({
+        online: false,
+        link: '',
+        days: null,
+        takes: '',
+      });
+    });
+
+    it('a guest can bring people, and the host sees how many', async () => {
+      const id = await make();
+      const first = await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes', plus: 2 });
+      expect(first.invite.coming).toEqual(['Alice', 'Dana']);
+      expect(first.invite.comingPlus).toEqual([0, 2]);
+      expect(first.invite.you).toMatchObject({ plus: 2 });
+      expect((await getInviteForHost(db, id, alice)).guests[1]).toMatchObject({
+        name: 'Dana',
+        plus: 2,
+      });
+      // Out of range is ignored, and changing to "no" brings nobody.
+      await rsvpInvite(db, mail(), id, { ...dana, answer: 'yes', plus: 99, token: first.token });
+      expect((await getInvitePublic(db, id)).comingPlus).toEqual([0, 2]);
+      await rsvpInvite(db, mail(), id, { ...dana, answer: 'no', token: first.token });
+      expect((await getInviteForHost(db, id, alice)).guests[1]).toMatchObject({ plus: 0 });
     });
   });
 });

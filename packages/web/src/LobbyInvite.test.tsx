@@ -25,6 +25,15 @@ const GAME: InviteGameView = {
   blurb: 'A whodunit.',
   bring: 'Bring a phone.',
   steps: [],
+  plan: {
+    online: false,
+    days: null,
+    hours: 3,
+    startTime: '18:30',
+    takes: '',
+    title: '',
+    noteIdeas: [],
+  },
 };
 /** What the lobby is told about getting people there. */
 const found = (over: Partial<GameInviteView> = {}): GameInviteView => ({

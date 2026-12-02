@@ -35,6 +35,10 @@ vi.mock('../api.js', () => ({
 vi.mock('@www/site/auth', () => ({ useAuth: () => ({ user: signedIn }) }));
 
 const { InvitePage } = await import('./InvitePage.js');
+
+/** A quick-time chip's label, as this machine writes that hour. */
+const timeChip = (hhmm: string) =>
+  new Date(`2000-01-01T${hhmm}`).toLocaleTimeString(undefined, { hour: 'numeric' });
 const { NewInvite } = await import('./NewInvite.js');
 
 const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
@@ -122,6 +126,7 @@ describe('InvitePage', () => {
       name: 'Dana',
       email: 'dana@friends.test',
       answer: 'yes',
+      plus: 0,
     });
     expect(screen.getByRole('heading', { name: '2 coming, 1 maybe' })).toBeTruthy();
     expect(localStorage.getItem('quorum-invite-i1')).toBe('tok-1');
@@ -321,6 +326,32 @@ describe('an invite for a game on Play', () => {
     blurb: 'A whodunit for the whole table.',
     bring: 'Bring a phone.',
     steps: ['The host deals.', 'Before the last candle, the table argues it out and votes.'],
+    plan: {
+      online: false,
+      days: null,
+      hours: 3,
+      startTime: '18:30',
+      takes: 'One evening, over dinner',
+      title: 'Mystery dinner',
+      noteIdeas: ['Dinner is on us.', 'Come in costume if you like.'],
+    },
+  };
+  /** A map game: apart, a turn a day for ten days. */
+  const WAR: InviteGameView = {
+    ...GAME,
+    kind: 'war',
+    mode: null,
+    presetId: 'pact',
+    name: 'Alliances',
+    plan: {
+      online: true,
+      days: 10,
+      hours: null,
+      startTime: '09:00',
+      takes: 'A couple of minutes a day',
+      title: 'Alliances: a 10-day game',
+      noteIdeas: ['Play from wherever you are.'],
+    },
   };
   const lobby = 'https://play.topherhooper.com/g/g1';
 
@@ -386,6 +417,7 @@ describe('an invite for a game on Play', () => {
       seatedNames: [],
       game: { ...GAME, mode: 'together', name: 'Bedtime Mystery' },
     });
+    const startsOut = 'Mystery dinner';
     createInvite.mockResolvedValue({ id: 'i9' });
     render(
       <MemoryRouter initialEntries={['/invite?game=g1']}>
@@ -395,7 +427,7 @@ describe('an invite for a game on Play', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByDisplayValue('Bedtime Mystery')).toBeTruthy();
+    expect(await screen.findByDisplayValue(startsOut)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Invite people to Bedtime Mystery' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to the lobby' }).getAttribute('href')).toBe(
       lobby,
@@ -405,8 +437,190 @@ describe('an invite for a game on Play', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
     expect(await screen.findByText('the invite')).toBeTruthy();
     expect(createInvite.mock.calls[0][0]).toMatchObject({
-      title: 'Bedtime Mystery',
+      title: startsOut,
       forGameId: 'g1',
     });
+  });
+
+  const builder = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/invite" element={<NewInvite />} />
+          <Route path="/i/:id" element={<p>the invite</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  const pressed = (name: RegExp) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true';
+
+  it('a dinner game starts the form out as an evening at a place, with an end and ideas for the note', async () => {
+    signedIn = { uid: 'u-alice', displayName: 'Alice', email: 'alice@test.dev' };
+    gameInvite.mockResolvedValue({ inviteId: null, pollId: null, seatedNames: [], game: GAME });
+    createInvite.mockResolvedValue({ id: 'i9' });
+    builder('/invite?game=g1');
+    expect(await screen.findByDisplayValue('Mystery dinner')).toBeTruthy();
+    expect(pressed(/At a place/)).toBe(true);
+    expect(pressed(/One time/)).toBe(true);
+    expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe('18:30');
+    // Three hours on from the start.
+    expect((screen.getByLabelText('Ends (optional)') as HTMLInputElement).value).toBe('21:30');
+    // An idea goes into the note with a tap, and comes out with another.
+    fireEvent.click(screen.getByRole('button', { name: /Dinner is on us/ }));
+    expect((screen.getByLabelText('Anything else') as HTMLTextAreaElement).value).toBe(
+      'Dinner is on us.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Come in costume/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Dinner is on us/ }));
+    expect((screen.getByLabelText('Anything else') as HTMLTextAreaElement).value).toBe(
+      'Come in costume if you like.',
+    );
+  });
+
+  it('a map game starts the form out online, over its ten days, and sends it that way', async () => {
+    signedIn = { uid: 'u-alice', displayName: 'Alice', email: 'alice@test.dev' };
+    gameInvite.mockResolvedValue({ inviteId: null, pollId: null, seatedNames: [], game: WAR });
+    createInvite.mockResolvedValue({ id: 'i9' });
+    builder('/invite?game=g1');
+    expect(await screen.findByDisplayValue('Alliances: a 10-day game')).toBeTruthy();
+    expect(pressed(/Online/)).toBe(true);
+    expect(pressed(/Over several days/)).toBe(true);
+    // Online there is no place to name, and over days there is no closing time.
+    expect(screen.queryByLabelText('Where')).toBeNull();
+    expect(screen.queryByLabelText('Ends (optional)')).toBeNull();
+    expect(screen.getByRole('group', { name: 'How many days it runs' }).textContent).toContain(
+      '10',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'One day more' }));
+    fireEvent.change(screen.getByLabelText('First day'), { target: { value: '2030-06-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
+    expect(await screen.findByText('the invite')).toBeTruthy();
+    const sent = createInvite.mock.calls[0][0] as Record<string, unknown>;
+    expect(sent).toMatchObject({
+      online: true,
+      days: 11,
+      takes: 'A couple of minutes a day',
+      forGameId: 'g1',
+    });
+    expect(sent.startsAt).toBe(new Date('2030-06-01T09:00').toISOString());
+    expect(sent.where).toBeUndefined();
+    expect(sent.endsAt).toBeUndefined();
+  });
+
+  it('any invite can be online with a link, which has to be https', async () => {
+    signedIn = { uid: 'u-alice', displayName: 'Alice', email: 'alice@test.dev' };
+    createInvite.mockResolvedValue({ id: 'i9' });
+    builder('/invite');
+    fireEvent.change(screen.getByLabelText('What is it?'), { target: { value: 'Book club' } });
+    fireEvent.click(screen.getByRole('button', { name: /Online/ }));
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2030-06-01' } });
+    fireEvent.click(screen.getByRole('button', { name: timeChip('20:00') }));
+    fireEvent.change(screen.getByLabelText('A link, if there is one'), {
+      target: { value: 'http://meet.example.test/x' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
+    expect(screen.getByText('The link has to start with https://')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('A link, if there is one'), {
+      target: { value: 'https://meet.example.test/x' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
+    expect(await screen.findByText('the invite')).toBeTruthy();
+    const sent = createInvite.mock.calls[0][0] as Record<string, unknown>;
+    expect(sent).toMatchObject({ online: true, link: 'https://meet.example.test/x' });
+    expect(sent.startsAt).toBe(new Date('2030-06-01T20:00').toISOString());
+    expect(sent.days).toBeUndefined();
+  });
+
+  it('reads as online and over days: no place, the run drawn, and how much time it takes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        json(
+          invite({
+            game: WAR,
+            online: true,
+            where: '',
+            link: 'https://chat.example.test/war',
+            days: 10,
+            takes: 'A couple of minutes a day',
+          }),
+        ),
+      ),
+    );
+    renderPage();
+    expect(await screen.findByText('Alice is starting a game')).toBeTruthy();
+    expect(screen.getByText('from wherever you are')).toBeTruthy();
+    expect(screen.getByText('10 days')).toBeTruthy();
+    expect(screen.getByText('A couple of minutes a day')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the link' }).getAttribute('href')).toBe(
+      'https://chat.example.test/war',
+    );
+    // The calendar gets the whole run, as days.
+    expect(screen.getByRole('link', { name: 'Add to calendar' }).getAttribute('href')).toMatch(
+      /dates=\d{8}%2F\d{8}(&|$)/,
+    );
+    // Apart, nobody is bringing anyone.
+    fireEvent.click(screen.getByRole('button', { name: "I'm in" }));
+    expect(screen.queryByRole('group', { name: 'How many you are bringing' })).toBeNull();
+  });
+
+  it('joining a map game is not called a seat, and has no phone to share', async () => {
+    const you = { name: 'Dana', email: 'dana@test.dev', answer: 'yes' as const };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(json(invite({ game: WAR, online: true, you }))),
+    );
+    renderPage();
+    const join = await screen.findByRole('link', { name: 'Join the game' });
+    expect(join.getAttribute('href')).toBe(lobby);
+    expect(screen.queryByText(/seat you on their phone/)).toBeNull();
+  });
+});
+
+describe('bringing people', () => {
+  beforeEach(() => {
+    signedIn = null;
+    hostInvite.mockReset();
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('a guest says how many they are bringing, and the count is of heads', async () => {
+    const answered = invite({
+      coming: ['Alice', 'Dana'],
+      comingPlus: [0, 2],
+      you: { name: 'Dana', email: 'dana@friends.test', answer: 'yes', plus: 2 },
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(invite()))
+      .mockResolvedValueOnce(json({ token: 'tok-1', invite: answered }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: "I'm in" }));
+    const bringing = screen.getByRole('group', { name: 'How many you are bringing' });
+    expect(bringing.textContent).toContain('Just me');
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }));
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }));
+    expect(bringing.textContent).toContain('+2');
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Dana' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'dana@friends.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send my answer' }));
+    await waitFor(() => expect(screen.getByText("You're in.")).toBeTruthy());
+    const [, init] = fetchMock.mock.calls[1] as [string, { body: string }];
+    expect(JSON.parse(init.body)).toMatchObject({ answer: 'yes', plus: 2 });
+    // Alice, Dana and Dana's two.
+    expect(screen.getByRole('heading', { name: '4 coming, 1 maybe' })).toBeTruthy();
+    expect(screen.getByText('+2')).toBeTruthy();
+  });
+
+  it('asks nobody who cannot come how many they are bringing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite())));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: "Can't" }));
+    expect(screen.queryByRole('group', { name: 'How many you are bringing' })).toBeNull();
   });
 });

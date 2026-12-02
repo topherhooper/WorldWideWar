@@ -56,6 +56,19 @@ export function describeGame(ref: GameRef): InviteGameView {
           blurb:
             'Sleeping Beauty, solved together in about ten minutes. Nobody here laid the curse, so the kids can play.',
           bring: 'Bring a phone. Little ones share with a grown-up.',
+          plan: {
+            online: false,
+            days: null,
+            hours: 1,
+            startTime: '18:00',
+            takes: 'About ten minutes, before bed',
+            title: 'Bedtime mystery',
+            noteIdeas: [
+              'Pyjamas welcome.',
+              'Ten minutes, then bed.',
+              'One phone for each grown-up.',
+            ],
+          },
           steps: [
             'When everyone is there, the host deals. Your phone shows your invitation: who you are at the christening, what you wore, and a clue.',
             'Everyone is on the same side. The one who laid the curse is a courtier who already went home.',
@@ -70,6 +83,20 @@ export function describeGame(ref: GameRef): InviteGameView {
           blurb:
             'A whodunit for the whole table. One of us secretly laid the curse on Sleeping Beauty, and the rest work out who over dinner.',
           bring: 'Bring a phone. You get a character, a costume and a secret on the night.',
+          plan: {
+            online: false,
+            days: null,
+            hours: 3,
+            startTime: '18:30',
+            takes: 'One evening, over dinner',
+            title: 'Mystery dinner',
+            noteIdeas: [
+              'Dinner is on us.',
+              'Come in costume if you like.',
+              'Kids are part of the game.',
+              'Bring a phone, charged.',
+            ],
+          },
           steps: [
             'When everyone is there, the host deals. Your phone shows your invitation: who you are at the christening, what you wore, what you can do, and one other guest’s secret.',
             'One grown-up’s invitation says they laid the curse. They tell nobody.',
@@ -86,6 +113,19 @@ export function describeGame(ref: GameRef): InviteGameView {
       name: 'S.A.C.R.E. Bleu!',
       blurb: 'A quick card game for the table: build a run, win the round, eight rounds.',
       bring: 'Bring a phone. It is your hand of cards.',
+      plan: {
+        online: false,
+        days: null,
+        hours: 2,
+        startTime: '19:30',
+        takes: 'Eight quick rounds a game',
+        title: 'Cards night',
+        noteIdeas: [
+          'Around the table, phones out.',
+          'Cannot make it over? Join on a call.',
+          'Bring a snack.',
+        ],
+      },
       steps: [
         'Everyone plays at once, around the same table, with a clock on each turn.',
         'On your turn you do one of five things: Score a run of cards in one suit, Advertise a card the table has to beat, Cycle so everyone passes cards along, Return cards to the deck for new ones, or Exchange by taking a card from someone’s hand.',
@@ -95,12 +135,33 @@ export function describeGame(ref: GameRef): InviteGameView {
     };
   }
   const preset = ref.presetId !== null ? presetById(ref.presetId) : null;
+  const name = preset?.name ?? 'A map game';
+  const turns = preset?.defaultTurnCap ?? 10;
+  // A turn a day is a game over days; anything faster is one sitting, online.
+  const daily = (preset?.defaultTurnMinutes ?? 1440) >= 1440;
   return {
     ...base,
-    name: preset?.name ?? 'A map game',
+    name,
     blurb:
       'Take over a made-up map a turn at a time. You give your orders in secret, whenever you have a couple of minutes.',
-    bring: 'Played on your phone over the days after. Join before it starts.',
+    bring: daily
+      ? 'Played on your phone over the days after. Join before it starts.'
+      : 'Played on your phone, all in one go. Join before it starts.',
+    plan: {
+      online: true,
+      days: daily ? turns : null,
+      hours: daily ? null : turns,
+      startTime: daily ? '09:00' : '13:00',
+      takes: daily ? 'A couple of minutes a day' : 'A turn an hour, a couple of minutes each',
+      title: daily ? `${name}: a ${turns}-day game` : `${name}: one afternoon, online`,
+      noteIdeas: [
+        'Play from wherever you are.',
+        daily
+          ? 'One turn a day. Give your orders whenever you have a minute.'
+          : 'One turn an hour. Keep your phone nearby.',
+        'Trash talk in the group chat is encouraged.',
+      ],
+    },
     steps: [
       preset?.coop === true
         ? 'Everyone starts on one made-up map, on the same side, while a storm eats it from the edges.'

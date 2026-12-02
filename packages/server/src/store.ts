@@ -184,6 +184,8 @@ export interface InviteGuest {
   addedAt: Timestamp;
   /** sha256 of the token the guest's browser holds; null until they answer from one. */
   tokenHash: string | null;
+  /** Others they are bringing. Absent means none. */
+  plus?: number;
 }
 
 export interface InviteDoc {
@@ -198,6 +200,14 @@ export interface InviteDoc {
   timeZone: string;
   where: string;
   note: string;
+  /**
+   * The flexible parts, all absent on an invite made before 2026-12-02: happening apart, a
+   * link for that, running over several days, and how much time it takes.
+   */
+  online?: boolean;
+  link?: string;
+  days?: number | null;
+  takes?: string;
   fromPollId: string | null;
   /**
    * The game this invite is for. Absent on every invite made before 2026-12-02 and on any

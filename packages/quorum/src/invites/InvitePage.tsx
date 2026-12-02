@@ -55,6 +55,8 @@ export function InvitePage() {
   const [view, setView] = useState<InvitePublicView | 'gone' | 'failed' | null>(null);
   const [host, setHost] = useState<InviteHostView | null>(null);
   const [picked, setPicked] = useState<InviteAnswer | null>(null);
+  /** How many others this guest is bringing. */
+  const [plus, setPlus] = useState(0);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export function InvitePage() {
       // not ours, or corrupt: ignore it
     }
     setName((n) => (n !== '' ? n : (you?.name ?? saved.name ?? user?.displayName ?? '')));
+    if (you?.plus !== undefined) setPlus(you.plus);
     setEmail((e) => (e !== '' ? e : (you?.email ?? saved.email ?? user?.email ?? '')));
   }, [you, user]);
 
@@ -115,7 +118,15 @@ export function InvitePage() {
   }
 
   // Over once it started more than six hours ago: still readable, no longer answerable.
-  const over = Date.parse(view.startsAt) < Date.now() - 6 * 3_600_000;
+  // Something that runs for days is over after its last one.
+  const runs = (view.days ?? null) !== null ? (view.days as number) * 86_400_000 : 6 * 3_600_000;
+  const over = Date.parse(view.startsAt) < Date.now() - runs;
+  const online = view.online === true;
+  const plusOf = (i: number) => view.comingPlus?.[i] ?? 0;
+  const heads = view.coming.length + view.coming.reduce((sum, _, i) => sum + plusOf(i), 0);
+  // A party seats children and grown-ups without a phone on somebody else's; the other
+  // games are one account, one seat.
+  const isParty = view.game?.kind === 'party';
   const open = view.status === 'open' && !over;
 
   const send = async (answer: InviteAnswer) => {
@@ -134,6 +145,7 @@ export function InvitePage() {
           name: name.trim(),
           email: email.trim(),
           answer,
+          ...(answer !== 'no' && !online ? { plus } : {}),
           ...(token !== null ? { token } : {}),
         }),
       });
@@ -203,6 +215,10 @@ export function InvitePage() {
         where={view.where}
         note={view.note}
         game={view.game ?? null}
+        online={online}
+        link={view.link ?? ''}
+        days={view.days ?? null}
+        takes={view.takes ?? ''}
       >
         {view.status !== 'open' && <p className="error">This one is cancelled.</p>}
         {view.status === 'open' && over && <p className="muted">This one has been and gone.</p>}
@@ -256,6 +272,28 @@ export function InvitePage() {
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </label>
+                {picked !== 'no' && !online && (
+                  <div className="stepper" role="group" aria-label="How many you are bringing">
+                    <span>Bringing anyone?</span>
+                    <button
+                      type="button"
+                      aria-label="One fewer"
+                      disabled={plus <= 0}
+                      onClick={() => setPlus((p) => Math.max(0, p - 1))}
+                    >
+                      −
+                    </button>
+                    <strong aria-live="polite">{plus === 0 ? 'Just me' : `+${plus}`}</strong>
+                    <button
+                      type="button"
+                      aria-label="One more"
+                      disabled={plus >= 8}
+                      onClick={() => setPlus((p) => Math.min(8, p + 1))}
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
                 <button type="submit" className="primary" disabled={busy}>
                   Send my answer
                 </button>
@@ -269,16 +307,24 @@ export function InvitePage() {
           view.game != null &&
           (host !== null || (view.you !== null && view.you.answer !== 'no')) && (
             <div className="invite-seat">
-              <strong>{host !== null ? 'Your lobby' : 'One more thing: your seat'}</strong>
+              <strong>
+                {host !== null
+                  ? 'Your lobby'
+                  : isParty
+                    ? 'One more thing: your seat'
+                    : 'One more thing: join the game'}
+              </strong>
               <p>
                 {host !== null
                   ? 'Seat people, set the pace and start it from the lobby.'
-                  : `${describeGame(view.game).name} needs to know who is at the table. Take your seat any time before the night; it asks you to sign in with Google once.`}
+                  : isParty
+                    ? `${describeGame(view.game).name} needs to know who is at the table. Take your seat any time before the night; it asks you to sign in with Google once.`
+                    : `${describeGame(view.game).name} is played on Play. Join before it starts; it asks you to sign in with Google once.`}
               </p>
               <a className="invite-seat-go" href={lobbyUrl(view.game)}>
-                {host !== null ? 'Open the lobby' : 'Take my seat'}
+                {host !== null ? 'Open the lobby' : isParty ? 'Take my seat' : 'Join the game'}
               </a>
-              {host === null && (
+              {host === null && isParty && (
                 <p className="muted">
                   No Google account, or bringing kids? Tell {view.hostName}: they can seat you on
                   their phone.
@@ -314,7 +360,7 @@ export function InvitePage() {
 
       <section className="panel">
         <h3>
-          {view.coming.length} coming{view.maybe.length > 0 && <>, {view.maybe.length} maybe</>}
+          {heads} coming{view.maybe.length > 0 && <>, {view.maybe.length} maybe</>}
         </h3>
         {view.coming.length + view.maybe.length === 0 ? (
           <p className="muted">Nobody yet. Be the first.</p>
@@ -323,6 +369,7 @@ export function InvitePage() {
             {view.coming.map((n, i) => (
               <li key={`${n}-${i}`}>
                 <Person name={n} />
+                {plusOf(i) > 0 && <span className="plus-badge">+{plusOf(i)}</span>}
               </li>
             ))}
             {view.maybe.map((n, i) => (
@@ -351,6 +398,7 @@ export function InvitePage() {
                         : 'maybe'}
                 </span>
                 <strong>{g.name}</strong>
+                {(g.plus ?? 0) > 0 && <span className="plus-badge">+{g.plus}</span>}
                 {g.email !== null && <a href={`mailto:${g.email}`}>{g.email}</a>}
               </li>
             ))}

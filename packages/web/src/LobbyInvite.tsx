@@ -144,8 +144,14 @@ export function LobbyInvite({
           <span className="lobby-invite-tag">The invitation</span>
           <strong>{invite.title}</strong>
           <p>
+            {invite.days != null && 'Starts '}
             {when(invite.startsAt)}
-            {invite.where !== '' && <> · {invite.where}</>}
+            {invite.days != null && <> · runs {invite.days} days</>}
+            {invite.online === true ? (
+              <> · Online</>
+            ) : (
+              invite.where !== '' && <> · {invite.where}</>
+            )}
           </p>
         </div>
         <div className="lobby-invite-acts">
@@ -180,6 +186,7 @@ export function LobbyInvite({
             </span>
             <span>
               {name}
+              {(invite.comingPlus?.[i] ?? 0) > 0 && <> +{invite.comingPlus?.[i]}</>}
               <small>{hasSeat(name) ? 'has a seat' : 'no seat yet'}</small>
             </span>
             {isHost && onSeatHere !== undefined && !seatHereFull && !hasSeat(name) && (

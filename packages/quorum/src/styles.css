@@ -457,6 +457,203 @@ button.primary:hover {
   line-height: 1.1;
 }
 .home-group h2,
+/* ── the invitation builder: the shape of the get-together, picked by tapping ── */
+.builder h3 {
+  margin: 1.4rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+.glyph {
+  width: 1.6em;
+  height: 1.6em;
+  flex: none;
+  vertical-align: -0.35em;
+}
+.pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.pick button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  text-align: left;
+  font-weight: 400;
+}
+.pick button .glyph {
+  width: 2.3rem;
+  height: 2.3rem;
+  color: var(--accent);
+}
+.pick button strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+.pick button small {
+  color: var(--muted);
+}
+.pick button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 3px 0 var(--accent);
+}
+/* One time: a single leaf. Over several days: a run of them. */
+.pick-leaf {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.5rem;
+  border-top: 0.55rem solid var(--accent);
+  background: var(--panel-2);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.pick-run {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.pick-run i {
+  width: 0.5rem;
+  height: 2.3rem;
+  border-radius: 3px;
+  border-top: 0.55rem solid var(--accent);
+  background: var(--panel-2);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  font-weight: 700;
+}
+.stepper button {
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.stepper strong {
+  min-width: 3.2rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+.note-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 1rem;
+}
+.note-ideas button {
+  border-radius: 999px;
+  border-style: dashed;
+  background: none;
+  font-weight: 400;
+  font-size: 0.92rem;
+}
+.note-ideas button[aria-pressed='true'] {
+  border-style: solid;
+  border-color: transparent;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 700;
+}
+
+/* ── the invitation's flexible parts ── */
+/* A run of days: a tile each, the first inked in. */
+.invite-run {
+  margin: 0.2rem 0 1rem;
+}
+.invite-run ol {
+  list-style: none;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  /* A week to a row, like the calendar it stands for. */
+  display: grid;
+  grid-template-columns: repeat(7, 1.75rem);
+  justify-content: center;
+  gap: 3px;
+}
+.invite-run li {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2rem;
+  border-radius: 5px;
+  border-top: 5px solid var(--line);
+  background: var(--panel-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.invite-run li.is-first {
+  border-top-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.invite-run li.is-more {
+  border-top-color: transparent;
+  background: none;
+}
+.invite-run p {
+  margin: 0;
+  color: var(--muted);
+}
+.invite-run p strong {
+  color: var(--text);
+}
+.invite-online small {
+  display: block;
+  font-family: var(--font-text);
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.invite-link {
+  display: inline-block;
+  padding: 0.5rem 1.2rem;
+  border-radius: 999px;
+  background: #bfe3ea;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Online, the card is a screen and not a sheet of paper: rounder, with a sky edge. */
+.invite.is-online {
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 4px #bfe3ea,
+    var(--shadow);
+}
+.invite-contact .stepper {
+  justify-content: center;
+  margin: 0.2rem 0;
+}
+.plus-badge {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #fff1c9;
+  font-size: 0.85rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
 .preview-label {
   margin: 1.25rem 0 0.5rem;
   font-size: 1.3rem;
