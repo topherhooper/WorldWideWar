@@ -18,6 +18,7 @@ vi.mock('firebase/auth', () => {
     signInWithCustomToken: vi.fn(),
     getRedirectResult: vi.fn(() => Promise.resolve(null)),
     signOut: vi.fn(),
+    updateProfile: vi.fn(() => Promise.resolve()),
     __setUser: (user: unknown) => authCallback?.(user),
   };
 });
@@ -28,7 +29,7 @@ const signInWithRedirect = vi.mocked(firebaseAuth.signInWithRedirect);
 const signInWithCustomToken = vi.mocked(firebaseAuth.signInWithCustomToken);
 const setUser = (firebaseAuth as unknown as { __setUser: (user: unknown) => void }).__setUser;
 
-const { AuthProvider, RequireAuth } = await import('./auth.js');
+const { AuthProvider, RequireAuth, auth, useAuth } = await import('./auth.js');
 
 function renderSignedOut() {
   const result = render(
@@ -140,5 +141,35 @@ describe('shared sign-in from another topherhooper.com site', () => {
     renderSignedOut();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(signInButton()).toBeTruthy();
+  });
+});
+
+describe('changing your name', () => {
+  afterEach(cleanup);
+
+  it('updates the profile, then fetches an ID token that carries the new name', async () => {
+    const getIdToken = vi.fn(() => Promise.resolve('t'));
+    const me = { uid: 'u1', displayName: 'Al', getIdToken };
+    (auth as unknown as { currentUser: unknown }).currentUser = me;
+    vi.mocked(firebaseAuth.updateProfile).mockImplementationOnce((u, profile) => {
+      (u as { displayName: unknown }).displayName = profile.displayName;
+      return Promise.resolve();
+    });
+    function Name() {
+      const { user, rename } = useAuth();
+      return <button onClick={() => void rename('Alice')}>{user?.displayName}</button>;
+    }
+    render(
+      <AuthProvider>
+        <Name />
+      </AuthProvider>,
+    );
+    await act(async () => setUser(me));
+    await act(async () => {
+      screen.getByRole('button', { name: 'Al' }).click();
+    });
+    expect(firebaseAuth.updateProfile).toHaveBeenCalledWith(me, { displayName: 'Alice' });
+    expect(getIdToken).toHaveBeenCalledWith(true);
+    expect(screen.getByRole('button', { name: 'Alice' })).toBeTruthy();
   });
 });

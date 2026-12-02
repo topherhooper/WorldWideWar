@@ -7,7 +7,8 @@ import { SITES, type SiteId } from './sites.js';
 /**
  * The top bar every app wears: its own name on the left, the way to every other
  * topherhooper.com site in the middle, and who is signed in on the right. `children` are the
- * app's own links (Settings on play, say) and sit inside the signed-in pill.
+ * app's own links (Settings on play, say) and sit inside the signed-in pill. The name is the
+ * way to the account page, which every app serves at /account.
  */
 export function SiteNav({
   current,
@@ -40,8 +41,10 @@ export function SiteNav({
       {/* The bar also renders for signed-out visitors, on a shared poll link. */}
       {user !== null && user !== undefined && (
         <span className="topbar-user">
-          {user.displayName ?? user.email} {children}{' '}
-          <button onClick={() => void signOut()}>Sign out</button>
+          <Link to="/account" className="topbar-name" title="Your account">
+            {user.displayName ?? user.email}
+          </Link>{' '}
+          {children} <button onClick={() => void signOut()}>Sign out</button>
         </span>
       )}
     </header>

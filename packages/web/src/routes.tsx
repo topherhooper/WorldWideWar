@@ -1,6 +1,7 @@
 import { Outlet, type RouteObject } from 'react-router';
 
 import { ALERTS, App } from './App.js';
+import { AccountPage } from '@www/site/account';
 import { RequireAuth } from '@www/site/auth';
 import { Game } from './pages/Game.js';
 import { SignInHandoff, SignOutHandoff } from './pages/Handoff.js';
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/', element: <Home /> },
           { path: '/g/:id', element: <Game /> },
+          { path: '/account', element: <AccountPage /> },
           // Links to /settings are in old mail; with alerts off they show the games.
           { path: '/settings', element: ALERTS ? <Settings /> : <Home /> },
         ],

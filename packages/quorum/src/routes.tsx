@@ -1,5 +1,6 @@
 import { Outlet, type RouteObject } from 'react-router';
 
+import { AccountPage } from '@www/site/account';
 import { RequireAuth } from '@www/site/auth';
 import { App } from './App.js';
 import { InvitePage } from './invites/InvitePage.js';
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
           { path: '/new', element: <NewPoll /> },
           { path: '/invite', element: <NewInvite /> },
           { path: '/calendar', element: <CalendarProbe /> },
+          { path: '/account', element: <AccountPage /> },
         ],
       },
     ],
