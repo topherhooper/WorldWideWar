@@ -5,7 +5,8 @@ import type { PollAnswer, PollView } from '@www/server/api-types';
 import { api, ApiError } from '../api.js';
 import { formatRemaining } from '@www/site/time';
 import { useNow } from '@www/site/time';
-import { formatRange } from './times.js';
+import { DayLeaf, Person } from '../bits.js';
+import { formatHours, formatRange } from './times.js';
 
 const REFRESH_MS = 30_000;
 
@@ -96,6 +97,13 @@ export function PollPage({ initial }: { initial: PollView }) {
   const nameOf = (uid: string): string => view.members.find((m) => m.uid === uid)?.name ?? '';
   const answeredMembers = view.members.filter((m) => m.answeredAt !== null);
   const waiting = view.members.filter((m) => m.answeredAt === null);
+  const yesTo = (id: string) => answeredMembers.filter((m) => m.answers[id] === 'yes');
+  // The time most people can make, the earlier one on a tie. Nothing until someone says yes.
+  const best = view.candidates.reduce<string | null>((top, c) => {
+    const n = yesTo(c.id).length;
+    return n > 0 && (top === null || n > yesTo(top).length) ? c.id : top;
+  }, null);
+  const myYes = view.candidates.filter((c) => mine?.answers[c.id] === 'yes').length;
 
   return (
     <main>
@@ -126,7 +134,10 @@ export function PollPage({ initial }: { initial: PollView }) {
             <>
               {view.candidates.map((c) => (
                 <div className="form-row poll-row" key={c.id}>
-                  <span>{formatRange(c.startsAt, c.endsAt)}</span>
+                  <span className="poll-when">
+                    <DayLeaf iso={c.startsAt} />
+                    <span>{formatHours(c.startsAt, c.endsAt)}</span>
+                  </span>
                   <span className="seg" role="group" aria-label={formatRange(c.startsAt, c.endsAt)}>
                     {(['yes', 'no'] as const).map((value) => (
                       <button
@@ -142,13 +153,15 @@ export function PollPage({ initial }: { initial: PollView }) {
                   </span>
                 </div>
               ))}
-              <button disabled={!allSet || busy} onClick={() => void confirm()}>
+              <button className="primary" disabled={!allSet || busy} onClick={() => void confirm()}>
                 Confirm
               </button>
             </>
           ) : (
             <p>
-              You&rsquo;re in.{' '}
+              {myYes === 0
+                ? 'None of these work for you.'
+                : `You can make ${myYes} of ${view.candidates.length}.`}{' '}
               <button type="button" className="link" onClick={startEditing}>
                 Change answer
               </button>
@@ -161,27 +174,68 @@ export function PollPage({ initial }: { initial: PollView }) {
       <section className="panel">
         <h3>Results</h3>
         {view.candidates.map((c) => {
-          const yes = answeredMembers.filter((m) => m.answers[c.id] === 'yes');
+          const yes = yesTo(c.id);
           const no = answeredMembers.filter((m) => m.answers[c.id] === 'no');
           const locked = view.lockedCandidateId === c.id;
+          const top = open && best === c.id;
           return (
-            <div className={`poll-result${locked ? ' is-locked' : ''}`} key={c.id}>
-              <div className="form-row">
-                <strong>{formatRange(c.startsAt, c.endsAt)}</strong>
-                {locked && <span className="badge-due">Locked</span>}
+            <div
+              className={`poll-result${locked ? ' is-locked' : ''}${top ? ' is-best' : ''}`}
+              key={c.id}
+            >
+              <DayLeaf iso={c.startsAt} />
+              <div className="poll-result-body">
+                <div className="form-row">
+                  <strong title={formatRange(c.startsAt, c.endsAt)}>
+                    {formatHours(c.startsAt, c.endsAt)}
+                  </strong>
+                  {locked && <span className="badge-due">Locked</span>}
+                  {top && (
+                    <span className="badge-best">
+                      {waiting.length > 0 ? 'Best so far' : 'Best'}
+                    </span>
+                  )}
+                </div>
+                <div
+                  className="tally"
+                  role="img"
+                  aria-label={`${yes.length} can, ${no.length} cannot, ${waiting.length} not answered`}
+                >
+                  {yes.map((m) => (
+                    <i key={m.uid} className="is-yes" />
+                  ))}
+                  {no.map((m) => (
+                    <i key={m.uid} className="is-no" />
+                  ))}
+                  {waiting.map((m) => (
+                    <i key={m.uid} />
+                  ))}
+                </div>
+                <p>
+                  <strong>{yes.length} yes</strong>
+                </p>
+                {yes.length > 0 && (
+                  <ul className="people">
+                    {yes.map((m) => (
+                      <li key={m.uid}>
+                        <Person name={nameOf(m.uid)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {no.length > 0 && (
+                  <p className="muted">No: {no.map((m) => nameOf(m.uid)).join(', ')}</p>
+                )}
                 {open && isOrganizer && (
-                  <button type="button" onClick={() => void lock(c.id)}>
+                  <button
+                    type="button"
+                    className={top ? 'primary' : ''}
+                    onClick={() => void lock(c.id)}
+                  >
                     Lock this time
                   </button>
                 )}
               </div>
-              <p>
-                <strong>{yes.length} yes</strong>
-                {yes.length > 0 && <>: {yes.map((m) => nameOf(m.uid)).join(', ')}</>}
-              </p>
-              {no.length > 0 && (
-                <p className="muted">No: {no.map((m) => nameOf(m.uid)).join(', ')}</p>
-              )}
             </div>
           );
         })}
@@ -190,7 +244,13 @@ export function PollPage({ initial }: { initial: PollView }) {
       {waiting.length > 0 && view.status !== 'cancelled' && (
         <section className="panel">
           <h3>Waiting on</h3>
-          <p>{waiting.map((m) => m.name).join(', ')}</p>
+          <ul className="people">
+            {waiting.map((m) => (
+              <li key={m.uid}>
+                <Person name={m.name} tone="wait" />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

@@ -140,7 +140,7 @@ export function NewPoll() {
         )}
 
         {error !== null && <p className="error">{error}</p>}
-        <button disabled={busy} onClick={() => void submit()}>
+        <button className="primary" disabled={busy} onClick={() => void submit()}>
           Create poll
         </button>
       </section>
