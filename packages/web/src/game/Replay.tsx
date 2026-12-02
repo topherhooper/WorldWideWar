@@ -86,7 +86,7 @@ export function Replay({ view }: { view: GameView }) {
         {headline}
       </h3>
 
-      <div className={frame.scroll}>
+      <div>
         <svg className="map replay-map" viewBox={frame.viewBox} role="img" aria-label={headline}>
           {map.territories.flatMap((t) =>
             outlines(t).map((points, piece) => {

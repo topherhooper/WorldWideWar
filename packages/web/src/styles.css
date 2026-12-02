@@ -75,6 +75,16 @@
     grid-template-columns: 1fr;
   }
 }
+/* A grid child is as wide as its widest content unless told otherwise, and a map drawn big
+   enough to tap is wider than a phone. The map scrolls inside its box; the page does not. */
+.game-layout > *,
+.paper-wrap > * {
+  min-width: 0;
+}
+.map-pan,
+.map-scroll {
+  max-width: 100%;
+}
 
 /* The board is pale water. Land is drawn on it in the players' colours; what the storm has
    taken sinks back to a slightly deeper water (MapView.tsx). */
@@ -244,10 +254,9 @@
 .draft-order li.is-me {
   background: #ffcf5c;
 }
-.draft-order li + li::before {
+.draft-order li:not(:last-child)::after {
   content: '›';
-  margin: 0 0.35rem 0 -0.55rem;
-  translate: -0.45rem 0;
+  margin-left: 0.25rem;
   color: var(--muted);
 }
 .start-title {

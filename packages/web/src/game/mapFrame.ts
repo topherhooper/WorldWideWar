@@ -1,3 +1,4 @@
+import { useEffect, useRef, type RefObject } from 'react';
 import type { GeneratedMap } from '@www/engine';
 
 /**
@@ -79,4 +80,23 @@ export function outlines(t: {
   more?: readonly (readonly [number, number][])[];
 }): string[] {
   return [t.polygon, ...(t.more ?? [])].map((ring) => ring.map(([x, y]) => `${x},${y}`).join(' '));
+}
+
+/**
+ * A map that is dragged sideways on a phone opens on what matters, not on its left edge:
+ * `x` is a point in map units (your capital, where the catastrophe begins) and the box is
+ * scrolled to put it in the middle. It does this once per map, so it never fights a drag.
+ */
+export function useOpenOn(frame: MapFrame, x: number | null): RefObject<HTMLDivElement | null> {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [left, , width] = frame.viewBox.split(' ').map(Number) as [number, number, number];
+  const at = x === null ? 0.5 : (x - left) / width;
+  const done = useRef<string | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (el === null || done.current === frame.viewBox || el.scrollWidth <= el.clientWidth) return;
+    done.current = frame.viewBox;
+    el.scrollLeft = at * el.scrollWidth - el.clientWidth / 2;
+  }, [frame.viewBox, at]);
+  return box;
 }

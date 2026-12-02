@@ -3,7 +3,7 @@ import { HIDDEN_ARMIES, waveCollapsingOn } from '@www/engine';
 import type { GameState, GeneratedMap, RuleConfig, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
-import { mapFrame, outlines } from './mapFrame.js';
+import { mapFrame, outlines, useOpenOn } from './mapFrame.js';
 
 interface Props {
   map: GeneratedMap;
@@ -138,6 +138,9 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
   // A real map is not the round world these sizes were tuned for: see mapFrame.
   const frame = useMemo(() => mapFrame(map), [map]);
   const { unit, k, seam } = frame;
+  // On a phone the map opens on your own capital.
+  const home = mySlot === null ? null : (state.capital[mySlot] ?? null);
+  const box = useOpenOn(frame, home === null ? null : (map.territories[home]?.centroid[0] ?? null));
   const armyFont = unit * 0.05;
   const nameFont = unit * 0.026;
   const regionFont = unit * 0.03;
@@ -158,7 +161,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
   const pickingSource = mode === 'move' && selected === null;
 
   return (
-    <div className={frame.scroll}>
+    <div className={frame.scroll} ref={box}>
       <svg className="map" viewBox={frame.viewBox} role="img" aria-label="world map">
         <defs>
           {/* The storm warning. A hatch rather than a fill, because fill is
