@@ -17,7 +17,17 @@ Everything runs in GCP project **`fluted-citizen-269819`**, region **`us-central
 ## Pipeline
 
 Push to `main` fires the Cloud Build trigger (`Sample`, us-central1) → `cloudbuild.yaml`:
-docker build/push → `gcloud run deploy www-api` → vite build → `firebase deploy --only hosting`.
+docker build/push → `gcloud run deploy www-api` → `firebase deploy --only hosting`, with the
+vite build of the two sites running beside the image build instead of after it. Hosting is
+still published last, once the API it calls is serving.
+
+Two things in that file exist only to make a deploy shorter, and each fails soft. The image's
+build stage is pushed as `api:build-cache` and read back by the next build, which skips
+`pnpm install` when the lockfile has not changed; with no cache it builds everything. And the
+first step cancels older builds of the same trigger still running, since a second push makes
+the first one wasted work; that needs `roles/cloudbuild.builds.editor` on the service account
+below, and until it is granted the step reports that it could not cancel and the deploy
+carries on.
 
 The trigger runs as `cloudbuilder@fluted-citizen-269819.iam.gserviceaccount.com`
 (roles: run.admin, artifactregistry.writer, firebasehosting.admin, logging.logWriter,

@@ -70,26 +70,36 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      # `format:check`, `lint` and `typecheck` above stay unconditional — Prettier
-      # formats Markdown too, and misformatted docs are a failure this repo has
-      # actually shipped.
-      - if: needs.changes.outputs.test != 'false'
-        run: pnpm test
+      # Side by side where one does not need the other (scripts/together.sh). The typecheck
+      # goes in the first pair because it builds every package's dist, which the linter's
+      # type rules and the tests then read; nothing may run beside it that reads dist.
+      #
+      # `format:check` and `typecheck` stay unconditional, and so does `lint` — Prettier
+      # formats Markdown too, and misformatted docs are a failure this repo has actually
+      # shipped.
+      - name: Format and typecheck
+        run: bash scripts/together.sh "pnpm format:check" "pnpm typecheck"
 
-      # Integration tests against the Firestore + Auth emulators. Serialized:
-      # the suites share one emulator and each wipes it between tests.
       # firebase-tools 15 requires Java 21+; the runner's default is 17.
       - uses: actions/setup-java@v4
         if: needs.changes.outputs.serverTest != 'false'
         with:
           distribution: temurin
           java-version: '21'
-      - name: Server integration tests
-        if: needs.changes.outputs.serverTest != 'false'
-        run: pnpm test:server
+
+      # The unit tests, and the integration tests against the Firestore + Auth emulators,
+      # beside the linter. The server suites are serialized among themselves (they share one
+      # emulator and each wipes it between tests); the plain `pnpm test` skips them, so the
+      # two runs do not meet.
+      - name: Lint, test and server integration tests
+        env:
+          RUN_TEST: ${{ needs.changes.outputs.test }}
+          RUN_SERVER: ${{ needs.changes.outputs.serverTest }}
+        run: |
+          cmds=("pnpm lint")
+          if [ "$RUN_TEST" != "false" ]; then cmds+=("pnpm test"); fi
+          if [ "$RUN_SERVER" != "false" ]; then cmds+=("pnpm test:server"); fi
+          bash scripts/together.sh "${cmds[@]}"
 
   mapgen:
     name: Map generator sweep
@@ -146,5 +156,11 @@ jobs:
       # betrayal rate and shared-win rate say whether the social layer has any
       # teeth. `pnpm sim` exits non-zero when a gate fails, so a tuning change
       # that quietly guts the pact cannot merge.
+      #
+      # One process per table size, side by side: a game's seed is its size and its number
+      # (tools/simulate/src/main.ts), so these are the same 4,000 games the single run
+      # played, and each size is gated on its own as before.
       - name: Play 800 games per table size
-        run: pnpm exec tsx tools/simulate/src/main.ts --games 800 --players 2,4,6,8,12
+        run: |
+          sim="pnpm exec tsx tools/simulate/src/main.ts --games 800 --players"
+          bash scripts/together.sh "$sim 2" "$sim 4" "$sim 6" "$sim 8" "$sim 12"

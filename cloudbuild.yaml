@@ -1,22 +1,94 @@
 # Deploy pipeline: push to main → server image → Cloud Run → web bundle → Hosting.
 # CI (checks, sweeps, balance gates) stays in GitHub Actions.
+#
+# Two lines of work run side by side from the start, because neither needs the other:
+#
+#   build-image → push-image → deploy-run → route-traffic ─┐
+#   build-web ──────────────────────────────────────────────┴→ deploy-hosting
+#
+# The sites are still published last, after the API they call is serving: a page that
+# went out first would spend a minute calling endpoints that do not exist yet. Every step
+# names what it waits for; a step that names nothing waits for every step above it.
 steps:
+  # A push that lands while an older one is still deploying makes the older one wasted
+  # work, and two at once share one small machine's worth of quota. This stops the older
+  # builds of this trigger. It needs roles/cloudbuild.builds.editor on the build's service
+  # account; without it, it says so and the deploy carries on as it always did.
+  - id: cancel-older
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    waitFor: ['-']
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        read -r mine trigger <<<"$$(gcloud builds describe $BUILD_ID --region=$LOCATION \
+          --format='value(createTime,buildTriggerId)')" || true
+        if [ -z "$$trigger" ]; then echo "could not read this build; cancelling nothing"; exit 0; fi
+        for id in $$(gcloud builds list --region=$LOCATION --ongoing \
+          --filter="buildTriggerId=$$trigger AND createTime<\"$$mine\"" --format='value(id)'); do
+          gcloud builds cancel "$$id" --region=$LOCATION || echo "could not cancel $$id"
+        done
+        exit 0
+
+  # The build stage (install, compile) is pushed under one tag and read back as a cache, so
+  # a push that does not touch the lockfile skips `pnpm install`. The first build after
+  # this lands finds no cache, says so, and builds everything as before.
   - id: build-image
     name: gcr.io/cloud-builders/docker
+    waitFor: ['-']
+    entrypoint: bash
+    env:
+      - DOCKER_BUILDKIT=1
     args:
-      - build
-      - -t
-      - us-central1-docker.pkg.dev/$PROJECT_ID/www/api:$COMMIT_SHA
-      - .
+      - -c
+      - |
+        set -e
+        repo=us-central1-docker.pkg.dev/$PROJECT_ID/www/api
+        docker build --target build --build-arg BUILDKIT_INLINE_CACHE=1 \
+          --cache-from $$repo:build-cache -t $$repo:build-cache .
+        docker build --cache-from $$repo:build-cache -t $$repo:$COMMIT_SHA .
 
   - id: push-image
     name: gcr.io/cloud-builders/docker
+    waitFor: ['build-image']
     args:
       - push
       - us-central1-docker.pkg.dev/$PROJECT_ID/www/api:$COMMIT_SHA
 
+  # Off the deploy's path: nothing waits for it, and losing it costs the next build its
+  # head start and nothing else.
+  - id: push-cache
+    name: gcr.io/cloud-builders/docker
+    waitFor: ['build-image']
+    entrypoint: bash
+    args:
+      - -c
+      - docker push us-central1-docker.pkg.dev/$PROJECT_ID/www/api:build-cache || true
+
+  # The two sites, built beside the image. In a copy of the source on its own volume, so
+  # the install does not write node_modules into the folder Docker is reading from.
+  - id: build-web
+    name: node:22
+    waitFor: ['-']
+    entrypoint: bash
+    volumes:
+      - name: web
+        path: /web
+    args:
+      - -c
+      - |
+        set -e
+        cp -a /workspace/. /web/
+        cd /web
+        corepack enable pnpm
+        pnpm install --frozen-lockfile
+        pnpm exec tsc --build
+        pnpm --filter @www/web build
+        pnpm --filter @www/quorum build
+
   - id: deploy-run
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    waitFor: ['push-image']
     entrypoint: gcloud
     args:
       - run
@@ -56,6 +128,7 @@ steps:
   # exits 0. Tags are left alone, so the test host's `preview` tag stays where it is.
   - id: route-traffic
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    waitFor: ['deploy-run']
     entrypoint: gcloud
     args:
       - run
@@ -67,15 +140,17 @@ steps:
 
   - id: deploy-hosting
     name: node:22
+    waitFor: ['build-web', 'route-traffic']
     entrypoint: bash
+    volumes:
+      - name: web
+        path: /web
     args:
       - -c
       - |
+        set -e
+        cd /web
         corepack enable pnpm
-        pnpm install --frozen-lockfile
-        pnpm exec tsc --build
-        pnpm --filter @www/web build
-        pnpm --filter @www/quorum build
         pnpm exec firebase deploy --only hosting --project $PROJECT_ID --non-interactive
 
 substitutions:
