@@ -246,6 +246,8 @@ export interface PollView {
   lockedCandidateId: string | null;
   members: PollMemberView[]; // organizer first, then by joinedAt
   me: string; // caller's uid
+  /** The game this poll is finding a time for, when it was started from a lobby. */
+  game?: InviteGameView | null;
 }
 
 export interface PollPreview {
@@ -272,6 +274,8 @@ export interface CreatePollRequest {
   candidates: { startsAt: string; endsAt: string }[]; // ISO instants
   deadlineAt?: string | null; // ISO instant
   addUids?: string[]; // from past polls (Q12)
+  /** A game the caller hosts on Play: the poll, and the invite made from it, are for it. */
+  forGameId?: string;
 }
 export interface AnswerPollRequest {
   answers: Record<string, PollAnswer>;
@@ -300,11 +304,30 @@ export interface InviteGameView {
   mode: 'traitor' | 'together' | null;
   /** The war's mode; null for the other games. */
   presetId: string | null;
+  /** What it is called: "Dinner Party Mystery". */
+  name: string;
+  /** One sentence a guest who has never heard of it can picture. */
+  blurb: string;
+  /** What to bring or do beforehand. */
+  bring: string;
+  /** How to play, from a guest's side, in order. */
+  steps: string[];
 }
 
-/** Which invite, if any, a game's lobby should show. */
+/** What a game's lobby shows about getting people there. */
 export interface GameInviteView {
+  /** The newest open invite for the game, if there is one. */
   inviteId: string | null;
+  /** A poll still finding a time for the game, if there is one. */
+  pollId: string | null;
+  /** The game, described for a guest. */
+  game: InviteGameView;
+  /**
+   * The names on the invite, exactly as the public invite lists them, of everyone who already
+   * has a seat. Matched on the server by account, then email, then name, so a lobby never
+   * needs a guest's contact details to know.
+   */
+  seatedNames: string[];
 }
 
 /** What anyone with the link sees. Names of who is coming, never contact details. */

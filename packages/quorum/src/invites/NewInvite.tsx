@@ -57,6 +57,8 @@ export function NewInvite() {
       .then((p) => {
         setPoll(p);
         setTitle((t) => (t === '' ? p.title : t));
+        // A poll started from a lobby is for that game, and so is the invite made from it.
+        if (p.game != null) setGame(p.game);
       })
       .catch((err: unknown) =>
         setError(err instanceof ApiError ? err.message : 'Could not load that poll.'),
@@ -66,14 +68,8 @@ export function NewInvite() {
   useEffect(() => {
     if (gameId === null) return;
     api
-      .getGame(gameId)
-      .then((g) => {
-        const found: InviteGameView = {
-          id: g.id,
-          kind: g.kind,
-          mode: g.kind === 'party' ? g.party.mode : null,
-          presetId: g.kind === 'war' ? g.presetId : null,
-        };
+      .gameInvite(gameId)
+      .then(({ game: found }) => {
         setGame(found);
         // A name worth sending, which the host can still change.
         setTitle((t) => (t === '' ? describeGame(found).name : t));

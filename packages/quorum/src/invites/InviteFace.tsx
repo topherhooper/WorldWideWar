@@ -60,8 +60,8 @@ export function InviteFace({
         <aside className="invite-game" aria-label="The game">
           <span className="invite-game-tag">We&rsquo;re playing</span>
           <strong>{played.name}</strong>
-          <p>{played.blurb}</p>
-          <p className="invite-game-bring">{played.bring}</p>
+          {played.blurb !== '' && <p>{played.blurb}</p>}
+          {played.bring !== '' && <p className="invite-game-bring">{played.bring}</p>}
         </aside>
       )}
       {children}

@@ -56,9 +56,20 @@ export function PartyLobby({
     void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true));
   };
 
+  const kids = view.party.roster.filter((r) => r.young && !r.absent).length;
+  // One seat holds four people besides its owner (the server's limit).
+  const phoneFull = (mine?.dependents.length ?? 0) >= 4;
+  const initials = (name: string) =>
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0).toUpperCase())
+      .join('');
+
   return (
-    <main className="panel">
-      <h2>{view.party.mode === 'together' ? 'Bedtime party' : 'Dinner party'}</h2>
+    <main className="panel party-lobby">
+      <h2>{view.party.mode === 'together' ? 'Bedtime Mystery' : 'Dinner Party Mystery'}</h2>
       <p className="muted">
         {view.party.mode === 'together'
           ? 'Nobody here will have laid the curse — you work it out side by side, against the candles.'
@@ -71,6 +82,7 @@ export function PartyLobby({
         gameId={view.id}
         isHost={view.isHost}
         seated={view.seats.flatMap((s) => [s.name, ...s.dependents.map((d) => d.name)])}
+        seatHereFull={phoneFull}
         {...(mine != null
           ? {
               onSeatHere: (name: string) =>
@@ -79,23 +91,36 @@ export function PartyLobby({
           : {})}
       />
 
-      <h3>At the table</h3>
-      <div className="form-row">
-        <button onClick={copyLink}>{copied ? 'Link copied' : 'Copy the lobby link'}</button>
-        <span className="muted">Straight to this page. Anyone who opens it can take a seat.</span>
-      </div>
-
-      <ul className="seat-list">
+      <h3 className="table-title">
+        At the table
+        <span>
+          {grownUps} {grownUps === 1 ? 'grown-up' : 'grown-ups'}
+          {kids > 0 && `, ${kids} little`}
+        </span>
+      </h3>
+      <ul className="table-seats">
         {view.seats.map((seat) => (
-          <li key={seat.slot} className="seat">
-            <span>
-              {seat.name}
-              {seat.isHost ? ' — host' : ''}
-              {seat.slot === view.mySlot ? ' (you)' : ''}
-              {seat.dependents.length > 0 && (
-                <span className="muted"> with {seat.dependents.map((d) => d.name).join(', ')}</span>
-              )}
+          <li key={seat.slot} className={seat.slot === view.mySlot ? 'is-me' : ''}>
+            <span className="table-face" aria-hidden="true">
+              {initials(seat.name)}
             </span>
+            <div className="table-who">
+              <strong>{seat.name}</strong>
+              <span className="table-tags">
+                {seat.isHost && <i>host</i>}
+                {seat.slot === view.mySlot && <i>you</i>}
+              </span>
+              {seat.dependents.length > 0 && (
+                <ul className="table-with" aria-label={`With ${seat.name}`}>
+                  {seat.dependents.map((d) => (
+                    <li key={d.name} className={d.young ? 'is-little' : ''}>
+                      {d.name}
+                      {d.young && <small> little</small>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             {view.isHost && !seat.isHost && (
               <button className="link" disabled={busy} onClick={() => onDrop(seat.slot)}>
                 not coming
@@ -104,10 +129,19 @@ export function PartyLobby({
           </li>
         ))}
       </ul>
+      <div className="form-row">
+        <button onClick={copyLink}>{copied ? 'Link copied' : 'Copy the lobby link'}</button>
+        <span className="muted">Straight to this page. Anyone who opens it can take a seat.</span>
+      </div>
 
       <div className="party-seat-form">
+        <h3>{view.mySlot === null ? 'Take your seat' : 'Anyone sharing your phone?'}</h3>
+        <p className="muted">
+          A child, or a grown-up whose sign-in will not work. Their card appears on your phone
+          beside yours. Up to four.
+        </p>
         <label>
-          Who came with you?{' '}
+          Their names{' '}
           <input
             value={names}
             placeholder="Robin, Wren"
@@ -124,54 +158,52 @@ export function PartyLobby({
           />{' '}
           they&rsquo;re little
         </label>
-        <p className="muted">
-          Anyone without a phone of their own goes here — a child, or a grown-up whose sign-in will
-          not work. Their card appears on yours.
-        </p>
         <button disabled={busy} onClick={() => onSeat(parse())}>
-          {view.mySlot === null ? 'Take a seat' : 'Update who came with me'}
+          {view.mySlot === null ? 'Take a seat' : 'Update who is sharing my phone'}
         </button>
       </div>
 
       {view.isHost && (
         <div className="party-dials">
           <h3>How long have we got?</h3>
-          <Dial
-            label="Candles"
-            value={view.party.candles}
-            min={MIN_CANDLES}
-            max={MAX_CANDLES}
-            busy={busy}
-            onCommit={(candles) => onConfig({ candles })}
-          />
-          <Dial
-            label="Minutes a round"
-            value={view.party.roundMinutes}
-            min={MIN_ROUND_MINUTES}
-            max={MAX_ROUND_MINUTES}
-            busy={busy}
-            onCommit={(roundMinutes) => onConfig({ roundMinutes })}
-          />
-          <p className="muted">
-            About {view.party.candles * view.party.roundMinutes} minutes of mingling, plus the
-            arguing.
+          <p className="party-length">
+            <strong>{view.party.candles * view.party.roundMinutes}</strong> minutes of mingling,
+            plus the arguing
           </p>
+          <div className="form-row">
+            <Dial
+              label="Candles"
+              value={view.party.candles}
+              min={MIN_CANDLES}
+              max={MAX_CANDLES}
+              busy={busy}
+              onCommit={(candles) => onConfig({ candles })}
+            />
+            <Dial
+              label="Minutes a round"
+              value={view.party.roundMinutes}
+              min={MIN_ROUND_MINUTES}
+              max={MAX_ROUND_MINUTES}
+              busy={busy}
+              onCommit={(roundMinutes) => onConfig({ roundMinutes })}
+            />
+          </div>
+          <p className="muted">One candle burns down each round.</p>
         </div>
       )}
 
       {error !== null && <p className="error">{error}</p>}
 
       {view.isHost && (
-        <div className="form-row">
-          <button disabled={busy || shortHanded} onClick={onDeal}>
+        <div className="party-deal">
+          <button className="party-deal-go" disabled={busy || shortHanded} onClick={onDeal}>
             Deal the roles
           </button>
-          {shortHanded && (
-            <span className="muted">
-              A hunt needs {MIN_TRAITOR_GROWNUPS} grown-ups — with two, the innocent one can never
-              carry a vote. Start a bedtime party instead.
-            </span>
-          )}
+          <span className="muted">
+            {shortHanded
+              ? `A hunt needs ${MIN_TRAITOR_GROWNUPS} grown-ups — with two, the innocent one can never carry a vote. Start a bedtime party instead.`
+              : 'When everyone who is coming has a seat. After this nobody can join.'}
+          </span>
         </div>
       )}
       {!view.isHost && <p className="muted">Waiting for the host to deal the roles.</p>}

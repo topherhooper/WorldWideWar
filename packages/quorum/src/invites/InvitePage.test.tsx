@@ -2,12 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import type { InviteHostView, InvitePublicView, PollView } from '@www/server/api-types';
+import type {
+  InviteHostView,
+  InvitePublicView,
+  PollView,
+  InviteGameView,
+} from '@www/server/api-types';
 
 const createInvite = vi.fn();
 const getPoll = vi.fn();
 const hostInvite = vi.fn();
-const getGame = vi.fn();
+const gameInvite = vi.fn();
 let signedIn: { uid: string; displayName: string; email: string } | null = null;
 
 vi.mock('../api.js', () => ({
@@ -15,7 +20,7 @@ vi.mock('../api.js', () => ({
     createInvite: (...a: unknown[]) => createInvite(...a),
     getPoll: (...a: unknown[]) => getPoll(...a),
     hostInvite: (...a: unknown[]) => hostInvite(...a),
-    getGame: (...a: unknown[]) => getGame(...a),
+    gameInvite: (...a: unknown[]) => gameInvite(...a),
     cancelInvite: vi.fn(),
   },
   ApiError: class ApiError extends Error {
@@ -307,14 +312,23 @@ describe('NewInvite', () => {
 });
 
 describe('an invite for a game on Play', () => {
-  const GAME = { id: 'g1', kind: 'party', mode: 'traitor', presetId: null } as const;
+  const GAME: InviteGameView = {
+    id: 'g1',
+    kind: 'party',
+    mode: 'traitor',
+    presetId: null,
+    name: 'Dinner Party Mystery',
+    blurb: 'A whodunit for the whole table.',
+    bring: 'Bring a phone.',
+    steps: ['The host deals.', 'Before the last candle, the table argues it out and votes.'],
+  };
   const lobby = 'https://play.topherhooper.com/g/g1';
 
   beforeEach(() => {
     signedIn = null;
     hostInvite.mockReset();
     createInvite.mockReset();
-    getGame.mockReset();
+    gameInvite.mockReset();
     localStorage.clear();
   });
   afterEach(() => {
@@ -331,6 +345,9 @@ describe('an invite for a game on Play', () => {
     // The instructions, for a guest: what happens to them, in order.
     expect(screen.getByRole('heading', { name: 'How to play Dinner Party Mystery' })).toBeTruthy();
     expect(screen.getByText(/the table argues it out and votes/)).toBeTruthy();
+    expect(screen.getAllByRole('listitem').some((li) => li.textContent === 'The host deals.')).toBe(
+      true,
+    );
     // Nobody is sent to a sign-in before they have even said whether they are coming.
     expect(screen.queryByRole('link', { name: 'Take my seat' })).toBeNull();
   });
@@ -363,7 +380,12 @@ describe('an invite for a game on Play', () => {
 
   it('made from a lobby, is named for the game and sent with the game attached', async () => {
     signedIn = { uid: 'u-alice', displayName: 'Alice', email: 'alice@test.dev' };
-    getGame.mockResolvedValue({ id: 'g1', kind: 'party', party: { mode: 'together' } });
+    gameInvite.mockResolvedValue({
+      inviteId: null,
+      pollId: null,
+      seatedNames: [],
+      game: { ...GAME, mode: 'together', name: 'Bedtime Mystery' },
+    });
     createInvite.mockResolvedValue({ id: 'i9' });
     render(
       <MemoryRouter initialEntries={['/invite?game=g1']}>

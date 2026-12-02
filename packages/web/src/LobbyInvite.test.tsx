@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { InvitePublicView } from '@www/server/api-types';
+import type { GameInviteView, InviteGameView, InvitePublicView } from '@www/server/api-types';
 
 const gameInvite = vi.fn();
 const invitePublic = vi.fn();
@@ -16,6 +16,25 @@ vi.mock('./api.js', () => ({
 
 const { LobbyInvite } = await import('./LobbyInvite.js');
 
+const GAME: InviteGameView = {
+  id: 'g1',
+  kind: 'party',
+  mode: 'traitor',
+  presetId: null,
+  name: 'Dinner Party Mystery',
+  blurb: 'A whodunit.',
+  bring: 'Bring a phone.',
+  steps: [],
+};
+/** What the lobby is told about getting people there. */
+const found = (over: Partial<GameInviteView> = {}): GameInviteView => ({
+  inviteId: null,
+  pollId: null,
+  game: GAME,
+  seatedNames: [],
+  ...over,
+});
+
 const INVITE: InvitePublicView = {
   id: 'inv1',
   title: 'Murder at ours',
@@ -27,7 +46,7 @@ const INVITE: InvitePublicView = {
   note: '',
   coming: ['Alice', 'Dana', 'Eve'],
   maybe: ['Finn'],
-  game: { id: 'g1', kind: 'party', mode: 'traitor', presetId: null },
+  game: GAME,
   you: null,
 };
 
@@ -38,22 +57,57 @@ describe('the invitation in a lobby', () => {
   afterEach(cleanup);
 
   it('offers the host a Quorum invitation for this game when there is none', async () => {
-    gameInvite.mockResolvedValue({ inviteId: null });
+    gameInvite.mockResolvedValue(found());
     render(<LobbyInvite gameId="g1" isHost seated={['Alice']} />);
     const link = await screen.findByRole('link', { name: 'Make the invitation' });
     expect(link.getAttribute('href')).toBe('https://quorum.topherhooper.com/invite?game=g1');
     expect(invitePublic).not.toHaveBeenCalled();
+    // Not sure of the day yet: the same game, by way of a poll.
+    expect(screen.getByRole('link', { name: /Find a time first/ }).getAttribute('href')).toBe(
+      'https://quorum.topherhooper.com/new?game=g1',
+    );
+  });
+
+  it('says a poll is out, and leads to it, while the day is still being found', async () => {
+    gameInvite.mockResolvedValue(found({ pollId: 'p7' }));
+    render(<LobbyInvite gameId="g1" isHost seated={['Alice']} />);
+    const link = await screen.findByRole('link', { name: 'Open the poll' });
+    expect(link.getAttribute('href')).toBe('https://quorum.topherhooper.com/p/p7');
+    expect(screen.queryByRole('link', { name: 'Make the invitation' })).toBeNull();
+  });
+
+  it("takes the server's word for who has a seat, whatever name they answered with", async () => {
+    // Eve answered as "Eve" but sits under her Google name: only the server can tell.
+    gameInvite.mockResolvedValue(found({ inviteId: 'inv1', seatedNames: ['Alice', 'Eve'] }));
+    invitePublic.mockResolvedValue(INVITE);
+    inviteHost.mockResolvedValue({ id: 'inv1', fromPollId: null, guests: [] });
+    const onSeatHere = vi.fn();
+    render(<LobbyInvite gameId="g1" isHost seated={['Evelyn Park']} onSeatHere={onSeatHere} />);
+    await screen.findByText('Murder at ours');
+    expect(screen.getAllByText('has a seat')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Seat on my phone' }));
+    expect(onSeatHere).toHaveBeenCalledWith('Dana');
+  });
+
+  it("stops offering the host's phone once it is full", async () => {
+    gameInvite.mockResolvedValue(found({ inviteId: 'inv1', seatedNames: ['Alice'] }));
+    invitePublic.mockResolvedValue(INVITE);
+    inviteHost.mockResolvedValue({ id: 'inv1', fromPollId: null, guests: [] });
+    render(<LobbyInvite gameId="g1" isHost seated={[]} onSeatHere={vi.fn()} seatHereFull />);
+    await screen.findByText('Murder at ours');
+    expect(screen.queryByRole('button', { name: 'Seat on my phone' })).toBeNull();
+    expect(screen.getByText(/already holds as many people as one seat can/)).toBeTruthy();
   });
 
   it('shows a guest nothing until there is an invitation', async () => {
-    gameInvite.mockResolvedValue({ inviteId: null });
+    gameInvite.mockResolvedValue(found());
     const { container } = render(<LobbyInvite gameId="g1" isHost={false} seated={[]} />);
     await vi.waitFor(() => expect(gameInvite).toHaveBeenCalled());
     expect(container.textContent).toBe('');
   });
 
   it('shows who is coming and which of them have a seat', async () => {
-    gameInvite.mockResolvedValue({ inviteId: 'inv1' });
+    gameInvite.mockResolvedValue(found({ inviteId: 'inv1' }));
     invitePublic.mockResolvedValue(INVITE);
     inviteHost.mockResolvedValue({
       id: 'inv1',
@@ -83,7 +137,7 @@ describe('the invitation in a lobby', () => {
   });
 
   it('shows a guest the invitation without asking for the host list', async () => {
-    gameInvite.mockResolvedValue({ inviteId: 'inv1' });
+    gameInvite.mockResolvedValue(found({ inviteId: 'inv1' }));
     invitePublic.mockResolvedValue(INVITE);
     render(<LobbyInvite gameId="g1" isHost={false} seated={[]} />);
     expect(await screen.findByText('Murder at ours')).toBeTruthy();

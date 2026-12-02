@@ -108,6 +108,23 @@ button.primary:hover {
   border-top: 1px dashed rgba(255, 255, 255, 0.4);
   font-weight: 700;
 }
+/* On a poll that is finding a time for a game: which game. */
+.poll-game {
+  padding: 0.55rem 0.8rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.poll-game span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.poll-game a {
+  font-weight: 700;
+  white-space: nowrap;
+}
 /* How to play, under an invitation for a game: numbered, a line or two each. */
 .game-steps {
   list-style: none;

@@ -11,14 +11,12 @@ import type {
   RsvpInviteRequest,
   RsvpInviteResponse,
 } from './api-types.js';
+import { describeGame, gameRef, hostedGame } from './game-blurbs.js';
 import { HttpError, type AuthedUser } from './games.js';
 import type { Mailer } from './mailer.js';
 import {
   games,
   invites,
-  isPartyDoc,
-  isSacreDoc,
-  parseParty,
   polls,
   usersCol,
   type GameDoc,
@@ -51,33 +49,6 @@ export interface InviteMail {
   quorumUrl: string;
   /** Where Play is served, for the link to a game's lobby. Absent, the mail leaves it out. */
   playUrl?: string;
-}
-
-/** What each game is called in an invitation. The web apps keep their own, fuller copies. */
-export function gameName(game: NonNullable<InviteDoc['game']>): string {
-  if (game.kind === 'party') {
-    return game.mode === 'together' ? 'Bedtime Mystery' : 'Dinner Party Mystery';
-  }
-  return game.kind === 'cards' ? 'S.A.C.R.E. Bleu!' : 'a map game';
-}
-
-/** The game a host may attach to an invite: one that exists and that they made. */
-async function hostedGame(
-  db: Firestore,
-  gameId: string,
-  user: AuthedUser,
-): Promise<NonNullable<InviteDoc['game']>> {
-  const snap = await games(db).doc(gameId).get();
-  if (!snap.exists) throw new HttpError(404, 'game not found');
-  const game = snap.data() as GameDoc;
-  if (game.createdBy !== user.uid) {
-    throw new HttpError(403, 'only the host can invite people to a game');
-  }
-  if (isPartyDoc(game)) {
-    return { id: gameId, kind: 'party', mode: parseParty(game)?.mode ?? 'traitor', presetId: null };
-  }
-  if (isSacreDoc(game)) return { id: gameId, kind: 'cards', mode: null, presetId: null };
-  return { id: gameId, kind: 'war', mode: null, presetId: game.presetId ?? null };
 }
 
 function text(value: unknown, max: number, what: string): string {
@@ -130,7 +101,7 @@ function toPublic(id: string, doc: InviteDoc, mine: InviteGuest | null): InviteP
     note: doc.note,
     coming: names('yes'),
     maybe: names('maybe'),
-    game: doc.game ?? null,
+    game: doc.game != null ? describeGame(doc.game) : null,
     you:
       mine === null || mine.answer === null
         ? null
@@ -157,7 +128,7 @@ export async function createInvite(
   const guests: Record<string, InviteGuest> = {};
   let fromPollId: string | null = null;
   // Checked before anything is written, so a guest of a game cannot hang an invite on it.
-  const game =
+  let game =
     typeof req?.forGameId === 'string' && req.forGameId !== ''
       ? await hostedGame(db, req.forGameId, user)
       : null;
@@ -174,6 +145,8 @@ export async function createInvite(
       throw new HttpError(409, 'lock a time on the poll first');
     }
     fromPollId = req.fromPollId;
+    // A poll started from a lobby brings its game along; the organizer is that game's host.
+    if (game === null && poll.game != null) game = poll.game;
     if (title === '') title = poll.title;
     startsAt = locked.startsAt.toDate();
     endsAt = locked.endsAt.toDate();
@@ -384,7 +357,10 @@ export function confirmationMail(
   const link = `${quorumUrl}/i/${inviteId}`;
   const calendar = answer === 'no' ? null : calendarLink(invite, link);
   // For a game night, the way to the table: only for someone who might come.
-  const played = invite.game != null ? gameName(invite.game) : '';
+  const described = invite.game != null ? describeGame(invite.game) : null;
+  const played = described?.name ?? '';
+  // How to play goes to someone who might come, with the way to their seat.
+  const steps = described !== null && answer !== 'no' ? described.steps : [];
   const seat =
     invite.game != null && answer !== 'no' && playUrl !== undefined
       ? `${playUrl}/g/${invite.game.id}`
@@ -402,6 +378,9 @@ export function confirmationMail(
     ...(invite.note !== '' ? ['', invite.note] : []),
     ...(seat !== null
       ? ['', `We are playing ${played}. Take your seat before the night: ${seat}`]
+      : []),
+    ...(steps.length > 0
+      ? ['', `How to play ${played}:`, ...steps.map((t, i) => `${i + 1}. ${t}`)]
       : []),
     '',
     `Change your answer or see who's coming: ${link}`,
@@ -434,6 +413,7 @@ export function confirmationMail(
       ${invite.where !== '' ? `<div style="${label}">Where</div><div style="${fact}">${html(invite.where)}</div>` : ''}
       ${invite.note !== '' ? `<div style="font-size:15px;line-height:1.5;padding-bottom:14px;white-space:pre-wrap;">${html(invite.note)}</div>` : ''}
     </td></tr>
+    ${steps.length > 0 ? `<tr><td style="padding:4px 28px 12px;"><div style="${label}text-align:center;padding-bottom:8px;">How to play ${html(played)}</div><ol style="margin:0;padding-left:22px;font-size:15px;line-height:1.5;text-align:left;">${steps.map((t) => `<li style="padding-bottom:6px;">${html(t)}</li>`).join('')}</ol></td></tr>` : ''}
     <tr><td align="center" style="padding:6px 28px 30px;">
       <a href="${html(link)}" style="${button}background:#5e367c;color:#ffffff;">See who's coming or change your answer</a>
       ${seat !== null ? `<div style="padding-top:14px;font-size:15px;">We are playing <b>${html(played)}</b>. <a href="${html(seat)}" style="color:#5e367c;font-weight:bold;">Take your seat</a> before the night.</div>` : ''}
@@ -530,19 +510,59 @@ export async function rsvpInvite(
   return { token, invite: toPublic(inviteId, doc, guest) };
 }
 
+const same = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  a != null && b != null && a.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
- * The invite a game's lobby should show: the newest one that is still open. Anyone signed in
- * may ask, because the lobby link is already what lets them see the game, and what comes back
- * is only an id for the public invite page.
+ * What a game's lobby shows about getting people there: the newest open invite, a poll still
+ * finding a time, the game described for a guest, and which of the invite's guests already
+ * have a seat. Anyone signed in may ask, because the lobby link is already what lets them see
+ * the game, and nothing here is more than the public invite page says: names, never contact
+ * details. The matching is done here for that reason.
  */
 export async function inviteForGame(db: Firestore, gameId: string): Promise<GameInviteView> {
-  // One equality on a map field, sorted in memory: no composite index.
-  const snap = await invites(db).where('game.id', '==', gameId).get();
-  const open = snap.docs
+  const gameSnap = await games(db).doc(gameId).get();
+  if (!gameSnap.exists) throw new HttpError(404, 'game not found');
+  const game = gameSnap.data() as GameDoc;
+
+  // One equality on a map field each, sorted in memory: no composite index.
+  const [inviteSnap, pollSnap] = await Promise.all([
+    invites(db).where('game.id', '==', gameId).get(),
+    polls(db).where('game.id', '==', gameId).get(),
+  ]);
+  const invite = inviteSnap.docs
     .map((d) => ({ id: d.id, doc: d.data() as InviteDoc }))
     .filter((x) => x.doc.status === 'open')
-    .sort((a, b) => b.doc.createdAt.toMillis() - a.doc.createdAt.toMillis());
-  return { inviteId: open[0]?.id ?? null };
+    .sort((a, b) => b.doc.createdAt.toMillis() - a.doc.createdAt.toMillis())[0];
+  const poll = pollSnap.docs
+    .map((d) => ({ id: d.id, doc: d.data() as PollDoc }))
+    .filter((x) => x.doc.status === 'open')
+    .sort((a, b) => b.doc.createdAt.toMillis() - a.doc.createdAt.toMillis())[0];
+
+  const seats = (game.seats ?? []).filter((seat) => seat !== null);
+  const seatedNames =
+    invite === undefined
+      ? []
+      : Object.entries(invite.doc.guests)
+          .filter(([key, guest]) =>
+            seats.some(
+              (seat) =>
+                // The same account, the same email, or failing both the same name: a guest
+                // the host seated on their own phone has neither of the first two.
+                seat.uid === key ||
+                same(seat.email, guest.email) ||
+                same(seat.name, guest.name) ||
+                (seat.dependents ?? []).some((d) => same(d.name, guest.name)),
+            ),
+          )
+          .map(([, guest]) => guest.name);
+
+  return {
+    inviteId: invite?.id ?? null,
+    pollId: poll?.id ?? null,
+    game: describeGame(gameRef(gameId, game)),
+    seatedNames,
+  };
 }
 
 /** The host's view: everyone, with the contact details they left. */

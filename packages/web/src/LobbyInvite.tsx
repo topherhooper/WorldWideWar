@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { InviteHostView, InvitePublicView } from '@www/server/api-types';
+import type { GameInviteView, InviteHostView, InvitePublicView } from '@www/server/api-types';
 import { siteUrl } from '@www/site/sites';
 
 import { api } from './api.js';
@@ -16,14 +16,15 @@ function when(iso: string): string {
 /**
  * The lobby's link to Quorum. A game night is a get-together first: it has a day, a place
  * and people who need to say whether they are coming, and Quorum already does all of that
- * without asking a guest for an account. So the host makes the invitation there, and the
- * lobby shows what came back: who is coming, and which of them have a seat yet.
+ * without asking a guest for an account. So the host finds a time and makes the invitation
+ * there, and the lobby shows what came back: who is coming, and which of them have a seat.
  */
 export function LobbyInvite({
   gameId,
   isHost,
   seated,
   onSeatHere,
+  seatHereFull = false,
 }: {
   gameId: string;
   isHost: boolean;
@@ -31,29 +32,38 @@ export function LobbyInvite({
   seated: string[];
   /** Given, the host can seat someone who answered but has no seat, on the host's phone. */
   onSeatHere?: (name: string) => void;
+  /** True once the host's phone holds as many people as one seat may. */
+  seatHereFull?: boolean;
 }) {
-  const [invite, setInvite] = useState<InvitePublicView | null | undefined>(undefined);
+  const [info, setInfo] = useState<GameInviteView | null | undefined>(undefined);
+  const [invite, setInvite] = useState<InvitePublicView | null>(null);
   const [host, setHost] = useState<InviteHostView | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
+  // Who is at the table is part of what the server matches against, so a seat taken or given
+  // asks again instead of waiting for the next tick.
+  const table = seated.join('|');
   useEffect(() => {
     let live = true;
     const load = () =>
       api
         .gameInvite(gameId)
-        .then(async ({ inviteId }) => {
-          if (inviteId === null) return live && setInvite(null);
-          const [pub, mine] = await Promise.all([
-            api.invitePublic(inviteId),
-            // A 403 just means this player is a guest, not the host.
-            isHost ? api.inviteHost(inviteId).catch(() => null) : Promise.resolve(null),
-          ]);
+        .then(async (found) => {
+          const [pub, mine] =
+            found.inviteId === null
+              ? [null, null]
+              : await Promise.all([
+                  api.invitePublic(found.inviteId),
+                  // A 403 just means this player is a guest, not the host.
+                  isHost ? api.inviteHost(found.inviteId).catch(() => null) : Promise.resolve(null),
+                ]);
           if (!live) return;
+          setInfo(found);
           setInvite(pub);
           setHost(mine);
         })
         // The lobby works without it; say nothing rather than alarm anyone.
-        .catch(() => live && setInvite((v) => v ?? null));
+        .catch(() => live && setInfo((v) => v ?? null));
     void load();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void load();
@@ -62,32 +72,51 @@ export function LobbyInvite({
       live = false;
       clearInterval(timer);
     };
-  }, [gameId, isHost]);
+  }, [gameId, isHost, table]);
 
-  if (invite === undefined) return null;
+  if (info === undefined || info === null) return null;
+  const quorum = siteUrl('quorum');
+  const forGame = `game=${encodeURIComponent(gameId)}`;
 
   if (invite === null) {
     if (!isHost) return null;
+    // A poll is out: the day is not settled yet, so that is what the lobby is waiting on.
+    if (info.pollId !== null) {
+      return (
+        <section className="lobby-invite is-empty">
+          <div>
+            <strong>Finding a time</strong>
+            <p>
+              Your poll is out. Lock the time that wins and the invitation is one tap from there,
+              already made for this game.
+            </p>
+          </div>
+          <a className="lobby-invite-go" href={`${quorum}/p/${info.pollId}`}>
+            Open the poll
+          </a>
+        </section>
+      );
+    }
     return (
       <section className="lobby-invite is-empty">
         <div>
           <strong>Send a real invitation</strong>
           <p>
             A day, a place and who is coming, on Quorum. Guests answer with a name and an email, no
-            account, and the invitation tells them about the game.
+            account, and the invitation tells them how to play.
           </p>
         </div>
-        <a
-          className="lobby-invite-go"
-          href={`${siteUrl('quorum')}/invite?game=${encodeURIComponent(gameId)}`}
-        >
-          Make the invitation
-        </a>
+        <div className="lobby-invite-ways">
+          <a className="lobby-invite-go" href={`${quorum}/invite?${forGame}`}>
+            Make the invitation
+          </a>
+          <a href={`${quorum}/new?${forGame}`}>Not sure when? Find a time first</a>
+        </div>
       </section>
     );
   }
 
-  const url = `${siteUrl('quorum')}/i/${invite.id}`;
+  const url = `${quorum}/i/${invite.id}`;
   const share = async () => {
     try {
       if (typeof navigator.share === 'function') {
@@ -101,8 +130,12 @@ export function LobbyInvite({
     }
   };
 
-  const hasSeat = (name: string) => seated.some((s) => same(s, name));
+  // The server matches by account and email; the names at the table cover the moment
+  // between seating someone and the server's next answer.
+  const hasSeat = (name: string) =>
+    info.seatedNames.includes(name) || seated.some((s) => same(s, name));
   const waiting = host?.guests.filter((g) => g.answer === null).length ?? 0;
+  const unseated = invite.coming.filter((n) => !hasSeat(n)).length;
 
   return (
     <section className="lobby-invite">
@@ -149,7 +182,7 @@ export function LobbyInvite({
               {name}
               <small>{hasSeat(name) ? 'has a seat' : 'no seat yet'}</small>
             </span>
-            {isHost && onSeatHere !== undefined && !hasSeat(name) && (
+            {isHost && onSeatHere !== undefined && !seatHereFull && !hasSeat(name) && (
               <button type="button" className="link" onClick={() => onSeatHere(name)}>
                 Seat on my phone
               </button>
@@ -168,10 +201,11 @@ export function LobbyInvite({
           </li>
         ))}
       </ul>
-      {isHost && invite.coming.some((n) => !hasSeat(n)) && (
+      {isHost && unseated > 0 && (
         <p className="muted">
-          Everyone who is coming gets a link to this lobby with their answer. Someone with no Google
-          account can share your phone instead.
+          {seatHereFull
+            ? 'Your phone already holds as many people as one seat can. Anyone else needs a seat of their own, from the link in their answer.'
+            : 'Everyone who is coming gets a link to this lobby with their answer. Someone with no Google account can share your phone instead.'}
         </p>
       )}
     </section>

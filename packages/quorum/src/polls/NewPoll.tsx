@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import type { PastMemberView } from '@www/server/api-types';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import type { InviteGameView, PastMemberView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
+import { describeGame, lobbyUrl } from '../invites/game.js';
 import { Board, dayKey, type Band } from './Board.js';
 import { MAX_CANDIDATES, validateNewPoll, type CandidateRow } from './times.js';
 
@@ -37,6 +38,9 @@ const WEEKS = 3;
 
 export function NewPoll() {
   const navigate = useNavigate();
+  // `?game=<id>`: the poll is finding a time for a game the organizer started on Play.
+  const gameId = useSearchParams()[0].get('game');
+  const [game, setGame] = useState<InviteGameView | null>(null);
   const [title, setTitle] = useState('');
   /** Offered slots, as "YYYY-MM-DD|part". */
   const [offered, setOffered] = useState<Set<string>>(new Set());
@@ -53,6 +57,17 @@ export function NewPoll() {
       .then(setPast)
       .catch(() => undefined); // the list is a convenience; the form works without it
   }, []);
+
+  useEffect(() => {
+    if (gameId === null) return;
+    api
+      .gameInvite(gameId)
+      .then(({ game: found }) => {
+        setGame(found);
+        setTitle((t) => (t === '' ? describeGame(found).name : t));
+      })
+      .catch(() => undefined); // the poll still works; it just is not tied to the game
+  }, [gameId]);
 
   // Seven days at a time, starting tomorrow: today is mostly gone by the time anyone answers.
   const days = useMemo(() => {
@@ -101,6 +116,7 @@ export function NewPoll() {
         candidates: result.candidates,
         deadlineAt: result.deadlineAt,
         ...(added.size > 0 ? { addUids: [...added] } : {}),
+        ...(game !== null ? { forGameId: game.id } : {}),
       });
       await navigate(`/p/${id}`);
     } catch (err) {
@@ -116,7 +132,13 @@ export function NewPoll() {
   return (
     <main>
       <section className="panel">
-        <h2>New poll</h2>
+        <h2>{game !== null ? `Find a time for ${describeGame(game).name}` : 'New poll'}</h2>
+        {game !== null && (
+          <p className="muted">
+            Offer some times and send the link. When one wins, lock it and the invitation is made
+            for the game.
+          </p>
+        )}
         <label className="poll-field">
           What is it for?
           <input
@@ -231,7 +253,7 @@ export function NewPoll() {
         </button>
       </section>
       <p>
-        <Link to="/">Back</Link>
+        {game !== null ? <a href={lobbyUrl(game)}>Back to the lobby</a> : <Link to="/">Back</Link>}
       </p>
     </main>
   );
