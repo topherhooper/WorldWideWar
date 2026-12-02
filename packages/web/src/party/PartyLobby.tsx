@@ -9,6 +9,7 @@ import {
 import type { PartyGameView } from '@www/server/api-types';
 
 import { DeleteGame } from '../game/DeleteGame.js';
+import { LobbyInvite } from '../LobbyInvite.js';
 
 /**
  * Filling the hall. The invite link is the page's own URL, exactly as for every
@@ -35,6 +36,10 @@ export function PartyLobby({
   const mine = view.mySlot === null ? null : view.seats.find((s) => s.slot === view.mySlot);
   const [names, setNames] = useState(() => (mine?.dependents ?? []).map((d) => d.name).join(', '));
   const [young, setYoung] = useState(true);
+  // The server's list changes under the field when the host seats an invited guest from the
+  // invitation card, and a stale field would drop them again on the next update.
+  const brought = (mine?.dependents ?? []).map((d) => d.name).join(', ');
+  useEffect(() => setNames(brought), [brought]);
   const [copied, setCopied] = useState(false);
 
   const parse = (): { name: string; young: boolean }[] =>
@@ -60,9 +65,24 @@ export function PartyLobby({
           : 'One of the grown-ups here will have laid the curse, and the hall votes on who.'}
       </p>
 
+      {/* The invitation is the thing to send: it has the day, the place and the game, and it
+          brings each guest here once they have said yes. */}
+      <LobbyInvite
+        gameId={view.id}
+        isHost={view.isHost}
+        seated={view.seats.flatMap((s) => [s.name, ...s.dependents.map((d) => d.name)])}
+        {...(mine != null
+          ? {
+              onSeatHere: (name: string) =>
+                onSeat([...mine.dependents.map((d) => ({ ...d })), { name, young: false }]),
+            }
+          : {})}
+      />
+
+      <h3>At the table</h3>
       <div className="form-row">
-        <button onClick={copyLink}>{copied ? 'Link copied' : 'Copy the invite link'}</button>
-        <span className="muted">Anyone who opens it can take a seat.</span>
+        <button onClick={copyLink}>{copied ? 'Link copied' : 'Copy the lobby link'}</button>
+        <span className="muted">Straight to this page. Anyone who opens it can take a seat.</span>
       </div>
 
       <ul className="seat-list">

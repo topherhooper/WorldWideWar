@@ -69,6 +69,7 @@ import {
   createInvite,
   getInviteForHost,
   getInvitePublic,
+  inviteForGame,
   listInvites,
   rsvpInvite,
 } from './invites.js';
@@ -195,7 +196,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // An invite is a public page: anyone with the link reads it and answers with a name and
   // an email, no account. Registered on `app` at the full path because the authenticated
   // block below is mounted under /api. Contact details never leave through these two.
-  const inviteMail = { mailer: deps.mailer, quorumUrl: deps.quorumUrl ?? deps.baseUrl };
+  const inviteMail = {
+    mailer: deps.mailer,
+    quorumUrl: deps.quorumUrl ?? deps.baseUrl,
+    playUrl: deps.baseUrl,
+  };
   app.get('/api/invites/:id/public', async (req) => {
     const { id } = req.params as { id: string };
     const token = req.headers['x-invite-token'];
@@ -316,6 +321,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         if (isParty(doc)) return getPartyView(db, id, req.user);
         if (isSacre(doc)) return getSacreView(db, id, req.user);
         return getView(db, id, req.user);
+      });
+
+      // The Quorum invite made for this game, if there is one, for the lobby to show.
+      api.get('/games/:id/invite', async (req) => {
+        const { id } = req.params as { id: string };
+        return inviteForGame(db, id);
       });
 
       api.delete('/games/:id', async (req) => {

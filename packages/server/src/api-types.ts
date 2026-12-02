@@ -289,6 +289,24 @@ export interface PastMemberView {
 export type InviteAnswer = 'yes' | 'maybe' | 'no';
 export type InviteStatus = 'open' | 'cancelled';
 
+/**
+ * The game an invite is for, when the host made it from a game's lobby on Play. Enough for
+ * the invitation to say what will be played and to link to the lobby; nothing secret.
+ */
+export interface InviteGameView {
+  id: string;
+  kind: GameKind;
+  /** The party's shape; null for the other games. */
+  mode: 'traitor' | 'together' | null;
+  /** The war's mode; null for the other games. */
+  presetId: string | null;
+}
+
+/** Which invite, if any, a game's lobby should show. */
+export interface GameInviteView {
+  inviteId: string | null;
+}
+
 /** What anyone with the link sees. Names of who is coming, never contact details. */
 export interface InvitePublicView {
   id: string;
@@ -301,6 +319,8 @@ export interface InvitePublicView {
   note: string;
   coming: string[];
   maybe: string[];
+  /** Absent or null on an invite that is not for a game. */
+  game?: InviteGameView | null;
   /** This browser's own answer, when it sent the token it was given for it. */
   you: { name: string; email: string; answer: InviteAnswer } | null;
 }
@@ -335,6 +355,8 @@ export interface CreateInviteRequest {
   note?: string;
   /** A poll the caller organized and locked: its time and its people carry over. */
   fromPollId?: string;
+  /** A game the caller hosts on Play: the invitation says what is being played. */
+  forGameId?: string;
 }
 
 /** No account: a name, an email, an answer. */

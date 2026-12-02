@@ -6,10 +6,12 @@ import {
   createInvite,
   getInviteForHost,
   getInvitePublic,
+  inviteForGame,
   listInvites,
   rsvpInvite,
 } from './invites.js';
 import { LogMailer } from './mailer.js';
+import { createPartyGame } from './party.js';
 import { answerPoll, createPoll, joinPoll, lockPoll } from './polls.js';
 import { clearFirestore, emulatorDb } from './testing.js';
 
@@ -286,6 +288,59 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
       await rsvpInvite(db, mail(), id, { name: 'Carol', email: 'carol@test.dev', answer: 'maybe' });
       expect((await getInviteForHost(db, id, alice)).guests).toHaveLength(3);
       expect((await listInvites(db, carol))[0].myAnswer).toBe('maybe');
+    });
+  });
+
+  describe('an invite for a game', () => {
+    const forGame = async (host: AuthedUser, gameId: string) =>
+      createInvite(db, host, {
+        title: 'Murder at ours',
+        startsAt: iso(48 * HOUR),
+        timeZone: 'America/Chicago',
+        forGameId: gameId,
+      });
+
+    it('says which game it is for, and the lobby can find it', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'together' });
+      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: null });
+
+      const { id } = await forGame(alice, gameId);
+      expect((await getInvitePublic(db, id)).game).toEqual({
+        id: gameId,
+        kind: 'party',
+        mode: 'together',
+        presetId: null,
+      });
+      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: id });
+    });
+
+    it('is only the host of the game who can make one, and the game has to exist', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      expect(await statusOf(forGame(bob, gameId))).toBe(403);
+      expect(await statusOf(forGame(alice, 'no-such-game'))).toBe(404);
+      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: null });
+    });
+
+    it('stops showing in the lobby once it is cancelled', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      const { id } = await forGame(alice, gameId);
+      await cancelInvite(db, id, alice);
+      expect(await inviteForGame(db, gameId)).toEqual({ inviteId: null });
+    });
+
+    it('points someone who is coming at their seat in the confirmation mail', async () => {
+      const gameId = await createPartyGame(db, alice, { kind: 'party', mode: 'traitor' });
+      const { id } = await forGame(alice, gameId);
+      const withPlay = { ...mail(), playUrl: 'https://play.test' };
+      await rsvpInvite(db, withPlay, id, { ...dana, answer: 'yes' });
+      expect(mailer.sent[0].text).toContain('Dinner Party Mystery');
+      expect(mailer.sent[0].text).toContain(`https://play.test/g/${gameId}`);
+      await rsvpInvite(db, withPlay, id, { name: 'Eve', email: 'eve@friends.test', answer: 'no' });
+      expect(mailer.sent[1].text).not.toContain('https://play.test/g/');
+    });
+
+    it('leaves an ordinary invite with no game', async () => {
+      expect((await getInvitePublic(db, await make())).game).toBeNull();
     });
   });
 });

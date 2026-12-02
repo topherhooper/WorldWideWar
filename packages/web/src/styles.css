@@ -791,6 +791,140 @@ button.link {
   font-size: 1.15rem;
 }
 
+/* The lobby's Quorum invitation: what was sent, who is coming, who has a seat. */
+.lobby-invite {
+  margin: 1rem 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+.lobby-invite.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.lobby-invite.is-empty > div {
+  flex: 1 1 16rem;
+}
+.lobby-invite.is-empty strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+.lobby-invite.is-empty p {
+  margin: 0.25rem 0 0;
+}
+.lobby-invite-go {
+  display: inline-block;
+  border: none;
+  border-radius: 999px;
+  padding: 0.6rem 1.3rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lobby-invite.is-empty .lobby-invite-go {
+  background: #ffcf5c;
+  color: var(--text);
+}
+button.lobby-invite-go:hover {
+  background: #4b2a66;
+  border: none;
+}
+.lobby-invite-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.lobby-invite-tag {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lobby-invite-head strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  line-height: 1.15;
+  color: var(--accent);
+}
+.lobby-invite-head p {
+  margin: 0.2rem 0 0;
+}
+.lobby-invite-acts {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  font-weight: 700;
+}
+.lobby-invite-count {
+  margin: 0.9rem 0 0.5rem;
+}
+.lobby-guests {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  align-items: start;
+  gap: 0.45rem;
+}
+.lobby-guests li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 12px;
+  background: var(--panel);
+  outline: 2px dashed var(--line);
+  outline-offset: -2px;
+}
+.lobby-guests li.is-seated {
+  background: var(--ok-soft);
+  outline: none;
+}
+.lobby-guests li > span:nth-child(2) {
+  flex: 1 1 6.5rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.lobby-guests li button {
+  white-space: nowrap;
+  padding: 0;
+}
+.lobby-guests small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.lobby-guest-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: var(--neutral);
+  color: #fff;
+  font-weight: 700;
+}
+.lobby-guests li.is-seated .lobby-guest-mark {
+  background: var(--ok);
+}
+
 /* What a game is and how it runs, before a lobby exists. */
 .mode-about {
   max-width: 40rem;

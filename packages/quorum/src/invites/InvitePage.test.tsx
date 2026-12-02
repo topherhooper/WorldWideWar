@@ -7,6 +7,7 @@ import type { InviteHostView, InvitePublicView, PollView } from '@www/server/api
 const createInvite = vi.fn();
 const getPoll = vi.fn();
 const hostInvite = vi.fn();
+const getGame = vi.fn();
 let signedIn: { uid: string; displayName: string; email: string } | null = null;
 
 vi.mock('../api.js', () => ({
@@ -14,6 +15,7 @@ vi.mock('../api.js', () => ({
     createInvite: (...a: unknown[]) => createInvite(...a),
     getPoll: (...a: unknown[]) => getPoll(...a),
     hostInvite: (...a: unknown[]) => hostInvite(...a),
+    getGame: (...a: unknown[]) => getGame(...a),
     cancelInvite: vi.fn(),
   },
   ApiError: class ApiError extends Error {
@@ -85,6 +87,7 @@ describe('InvitePage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/invites/i1/public', { headers: {} });
     expect(hostInvite).not.toHaveBeenCalled();
     expect(screen.queryByText('Your guest list')).toBeNull();
+    expect(screen.queryByText(/How to play/)).toBeNull();
   });
 
   it('an answer asks for a name and an email, sends them, and remembers the browser', async () => {
@@ -300,5 +303,88 @@ describe('NewInvite', () => {
     const sent = createInvite.mock.calls[0][0] as Record<string, unknown>;
     expect(sent.fromPollId).toBe('p1');
     expect(sent.startsAt).toBeUndefined();
+  });
+});
+
+describe('an invite for a game on Play', () => {
+  const GAME = { id: 'g1', kind: 'party', mode: 'traitor', presetId: null } as const;
+  const lobby = 'https://play.topherhooper.com/g/g1';
+
+  beforeEach(() => {
+    signedIn = null;
+    hostInvite.mockReset();
+    createInvite.mockReset();
+    getGame.mockReset();
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('says what is being played, and keeps the seat for after an answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ game: GAME }))));
+    renderPage();
+    expect(await screen.findByText('Dinner Party Mystery')).toBeTruthy();
+    expect(screen.getByText('Alice is having people over for a game')).toBeTruthy();
+    expect(screen.getByText(/Bring a phone/)).toBeTruthy();
+    // The instructions, for a guest: what happens to them, in order.
+    expect(screen.getByRole('heading', { name: 'How to play Dinner Party Mystery' })).toBeTruthy();
+    expect(screen.getByText(/the table argues it out and votes/)).toBeTruthy();
+    // Nobody is sent to a sign-in before they have even said whether they are coming.
+    expect(screen.queryByRole('link', { name: 'Take my seat' })).toBeNull();
+  });
+
+  it('points someone who is coming at their seat, and tells them the way round a sign-in', async () => {
+    const you = { name: 'Dana', email: 'dana@test.dev', answer: 'yes' as const };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ game: GAME, you }))));
+    renderPage();
+    const seat = await screen.findByRole('link', { name: 'Take my seat' });
+    expect(seat.getAttribute('href')).toBe(lobby);
+    expect(screen.getByText(/Tell Alice: they can seat you on their phone/)).toBeTruthy();
+  });
+
+  it('offers no seat to someone who said they cannot come', async () => {
+    const you = { name: 'Dana', email: 'dana@test.dev', answer: 'no' as const };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ game: GAME, you }))));
+    renderPage();
+    await screen.findByText('Dinner Party Mystery');
+    expect(screen.queryByRole('link', { name: 'Take my seat' })).toBeNull();
+  });
+
+  it('gives the host the way back to the lobby', async () => {
+    signedIn = { uid: 'u-alice', displayName: 'Alice', email: 'alice@test.dev' };
+    hostInvite.mockResolvedValue({ id: 'i1', fromPollId: null, guests: [] });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(invite({ game: GAME }))));
+    renderPage();
+    const open = await screen.findByRole('link', { name: 'Open the lobby' });
+    expect(open.getAttribute('href')).toBe(lobby);
+  });
+
+  it('made from a lobby, is named for the game and sent with the game attached', async () => {
+    signedIn = { uid: 'u-alice', displayName: 'Alice', email: 'alice@test.dev' };
+    getGame.mockResolvedValue({ id: 'g1', kind: 'party', party: { mode: 'together' } });
+    createInvite.mockResolvedValue({ id: 'i9' });
+    render(
+      <MemoryRouter initialEntries={['/invite?game=g1']}>
+        <Routes>
+          <Route path="/invite" element={<NewInvite />} />
+          <Route path="/i/:id" element={<p>the invite</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByDisplayValue('Bedtime Mystery')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Invite people to Bedtime Mystery' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to the lobby' }).getAttribute('href')).toBe(
+      lobby,
+    );
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2030-06-01' } });
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: '18:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make the invite' }));
+    expect(await screen.findByText('the invite')).toBeTruthy();
+    expect(createInvite.mock.calls[0][0]).toMatchObject({
+      title: 'Bedtime Mystery',
+      forGameId: 'g1',
+    });
   });
 });

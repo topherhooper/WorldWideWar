@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import type { PollView } from '@www/server/api-types';
+import type { InviteGameView, PollView } from '@www/server/api-types';
 
 import { useAuth } from '@www/site/auth';
 import { api, ApiError } from '../api.js';
+import { describeGame, lobbyUrl } from './game.js';
 import { InviteFace } from './InviteFace.js';
 import { formatWhen } from './when.js';
 
@@ -29,14 +30,17 @@ function quickDays(now: Date = new Date()): { value: string; label: string }[] {
 /**
  * Two ways in. Plain, the host names the time. With `?poll=<id>` it grows out of a poll the
  * host has locked: the time is the poll's and is shown, not asked for, and everyone on the
- * poll becomes a guest.
+ * poll becomes a guest. With `?game=<id>` it is for a game the host started on Play: the
+ * invitation names the game, and answering it leads a guest to their seat.
  */
 export function NewInvite() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [params] = useSearchParams();
   const pollId = params.get('poll');
+  const gameId = params.get('game');
   const [poll, setPoll] = useState<PollView | null>(null);
+  const [game, setGame] = useState<InviteGameView | null>(null);
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
@@ -59,7 +63,28 @@ export function NewInvite() {
       );
   }, [pollId]);
 
+  useEffect(() => {
+    if (gameId === null) return;
+    api
+      .getGame(gameId)
+      .then((g) => {
+        const found: InviteGameView = {
+          id: g.id,
+          kind: g.kind,
+          mode: g.kind === 'party' ? g.party.mode : null,
+          presetId: g.kind === 'war' ? g.presetId : null,
+        };
+        setGame(found);
+        // A name worth sending, which the host can still change.
+        setTitle((t) => (t === '' ? describeGame(found).name : t));
+      })
+      .catch((err: unknown) =>
+        setError(err instanceof ApiError ? err.message : 'Could not load that game.'),
+      );
+  }, [gameId]);
+
   const locked = poll?.candidates.find((c) => c.id === poll.lockedCandidateId) ?? null;
+  const played = game !== null ? describeGame(game) : null;
 
   // What the form holds so far, as the card it will become.
   const typed = date !== '' && time !== '' ? new Date(`${date}T${time}`) : null;
@@ -101,6 +126,7 @@ export function NewInvite() {
         where: where.trim(),
         note: note.trim(),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ...(gameId !== null ? { forGameId: gameId } : {}),
         ...(pollId !== null
           ? { fromPollId: pollId }
           : { startsAt: startsAt as string, ...(endsAt !== undefined ? { endsAt } : {}) }),
@@ -115,7 +141,13 @@ export function NewInvite() {
   return (
     <main>
       <section className="panel">
-        <h2>New invite</h2>
+        <h2>{played !== null ? `Invite people to ${played.name}` : 'New invite'}</h2>
+        {played !== null && (
+          <p className="muted">
+            Say when and where. The invitation explains the game, and everyone who says yes is
+            pointed to their seat.
+          </p>
+        )}
         <label className="poll-field">
           What is it?
           <input
@@ -211,10 +243,11 @@ export function NewInvite() {
           endsAt={previewEnd}
           where={where}
           note={note}
+          game={game}
         />
       </div>
       <p>
-        <Link to="/">Back</Link>
+        {game !== null ? <a href={lobbyUrl(game)}>Back to the lobby</a> : <Link to="/">Back</Link>}
       </p>
     </main>
   );

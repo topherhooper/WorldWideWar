@@ -9,7 +9,12 @@ import type { PartyGameView } from '@www/server/api-types';
 // Importing the real module would initialise Firebase against a config that
 // only exists in a browser build.
 vi.mock('../api.js', () => ({
-  api: { deleteGame: vi.fn().mockResolvedValue({ ok: true }) },
+  api: {
+    deleteGame: vi.fn().mockResolvedValue({ ok: true }),
+    gameInvite: vi.fn().mockResolvedValue({ inviteId: null }),
+    invitePublic: vi.fn(),
+    inviteHost: vi.fn(),
+  },
   ApiError: class extends Error {},
 }));
 

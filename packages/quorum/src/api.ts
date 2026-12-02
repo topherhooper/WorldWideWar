@@ -1,5 +1,6 @@
 import type {
   AnswerPollRequest,
+  AnyGameView,
   CreateInviteRequest,
   CreatePollRequest,
   InviteHostView,
@@ -30,4 +31,6 @@ export const api = {
   /** Host only: the guests with the contact details they left. */
   hostInvite: (id: string) => apiFetch<InviteHostView>('GET', `/api/invites/${id}`),
   cancelInvite: (id: string) => apiFetch<{ ok: true }>('DELETE', `/api/invites/${id}`),
+  /** A game on Play, read here only to name it on an invite made for it. */
+  getGame: (id: string) => apiFetch<AnyGameView>('GET', `/api/games/${id}`),
 };

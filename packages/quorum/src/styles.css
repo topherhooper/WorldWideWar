@@ -74,6 +74,98 @@ button.primary:hover {
   background: #4b2a66;
 }
 
+/* What will be played, on an invite made from a game's lobby: a ticket inside the card. */
+.invite-game {
+  margin: 1rem 0;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-align: left;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18);
+}
+.invite-game-tag {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.invite-game strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  line-height: 1.1;
+  margin: 0.15rem 0 0.35rem;
+}
+.invite-game p {
+  margin: 0;
+}
+.invite-game .invite-game-bring {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed rgba(255, 255, 255, 0.4);
+  font-weight: 700;
+}
+/* How to play, under an invitation for a game: numbered, a line or two each. */
+.game-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+.game-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0.7rem;
+  align-items: start;
+}
+.game-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+/* The step after saying yes: the seat at the table. */
+.invite-seat {
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: var(--ok-soft);
+  text-align: left;
+}
+.invite-seat strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--ok);
+}
+.invite-seat p {
+  margin: 0.3rem 0 0.7rem;
+}
+.invite-seat p.muted {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+}
+.invite-seat-go {
+  display: inline-block;
+  padding: 0.6rem 1.3rem;
+  border-radius: 999px;
+  background: var(--ok);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 /* The invitation itself: a card worth sending, not a results table. */
 .invite {
   max-width: 34rem;
