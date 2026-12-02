@@ -300,6 +300,18 @@ export function InvitePage() {
         {shareNote !== null && <p className="muted">{shareNote}</p>}
       </InviteFace>
 
+      {view.game != null && (
+        <section className="panel">
+          <h3>How to play {describeGame(view.game).name}</h3>
+          <ol className="game-steps">
+            {describeGame(view.game).steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="muted">Nothing to learn beforehand. Your phone walks you through it.</p>
+        </section>
+      )}
+
       <section className="panel">
         <h3>
           {view.coming.length} coming{view.maybe.length > 0 && <>, {view.maybe.length} maybe</>}

@@ -87,6 +87,7 @@ describe('InvitePage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/invites/i1/public', { headers: {} });
     expect(hostInvite).not.toHaveBeenCalled();
     expect(screen.queryByText('Your guest list')).toBeNull();
+    expect(screen.queryByText(/How to play/)).toBeNull();
   });
 
   it('an answer asks for a name and an email, sends them, and remembers the browser', async () => {
@@ -327,6 +328,9 @@ describe('an invite for a game on Play', () => {
     expect(await screen.findByText('Dinner Party Mystery')).toBeTruthy();
     expect(screen.getByText('Alice is having people over for a game')).toBeTruthy();
     expect(screen.getByText(/Bring a phone/)).toBeTruthy();
+    // The instructions, for a guest: what happens to them, in order.
+    expect(screen.getByRole('heading', { name: 'How to play Dinner Party Mystery' })).toBeTruthy();
+    expect(screen.getByText(/the table argues it out and votes/)).toBeTruthy();
     // Nobody is sent to a sign-in before they have even said whether they are coming.
     expect(screen.queryByRole('link', { name: 'Take my seat' })).toBeNull();
   });
