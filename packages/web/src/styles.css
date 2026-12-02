@@ -164,6 +164,39 @@
   background: #fff;
   transform: rotate(-1deg) scale(1.02);
 }
+/* How it starts: a free draft, or a moment in history. */
+.scenario-chooser {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.8rem;
+}
+.scenario-chooser button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: none;
+  font-weight: 400;
+}
+.scenario-chooser button span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.scenario-chooser button strong {
+  font-family: var(--font-display);
+}
+.scenario-chooser button[aria-pressed='true'] {
+  border-color: #ffcf5c;
+  background: #2a1c3d;
+  color: #fff;
+}
+.scenario-chooser button[aria-pressed='true'] span {
+  color: #ffcf5c;
+}
 /* What is coming for this map: a named catastrophe, in the colours of a warning. */
 .catastrophe {
   display: grid;

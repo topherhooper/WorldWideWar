@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { MAX_START_CHOICES, REAL_MAPS, realMap } from '@www/engine';
+import { MAX_START_CHOICES, powerAt, REAL_MAPS, realMap, scenariosFor } from '@www/engine';
 import type { GeneratedMap, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
@@ -67,6 +67,53 @@ export function MapChooser({
             <span>
               {info.territories} places · {info.minPlayers}–{info.maxPlayers} players
             </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * How the game starts: a free draft, or a moment in history. The host taps one; everyone else
+ * sees which it is.
+ */
+export function ScenarioChooser({
+  mapId,
+  scenarioId,
+  seats,
+  canChange,
+  busy,
+  onChange,
+}: {
+  mapId: string;
+  scenarioId: string | null;
+  /** How many are at the table: a scenario with fewer powers cannot be chosen. */
+  seats: number;
+  canChange: boolean;
+  busy: boolean;
+  onChange: (scenarioId: string | null) => void;
+}) {
+  const options = [
+    { id: null as string | null, year: '', name: 'Free draft', powers: Infinity },
+    ...scenariosFor(mapId),
+  ];
+  return (
+    <div className="scenario-chooser" role="group" aria-label="How it starts">
+      {options.map((option) => {
+        const on = option.id === scenarioId;
+        return (
+          <button
+            key={option.id ?? 'free'}
+            type="button"
+            aria-pressed={on}
+            disabled={busy || (!canChange && !on) || option.powers < seats}
+            onClick={() => {
+              if (canChange && !on) onChange(option.id);
+            }}
+          >
+            {option.year !== '' && <span>{option.year}</span>}
+            <strong>{option.name}</strong>
           </button>
         );
       })}
@@ -157,7 +204,11 @@ export function StartPicker({
 
         {map.territories.map((t) => {
           const rank = choices.indexOf(t.id);
-          const open = mySlot !== null && (rank >= 0 || choices.length < MAX_START_CHOICES);
+          // In a historical start the only places to choose are where its powers start.
+          const power = powerAt(map, t.id);
+          const allowed = map.scenario === undefined || power !== null;
+          const open =
+            allowed && mySlot !== null && (rank >= 0 || choices.length < MAX_START_CHOICES);
           const hue = map.regions[t.regionId]?.hue ?? 0;
           return (
             <g
@@ -178,6 +229,7 @@ export function StartPicker({
                   key={i}
                   points={points}
                   fill={`hsl(${hue} 58% 72%)`}
+                  fillOpacity={allowed ? 1 : 0.42}
                   stroke={rank >= 0 ? '#ffcf5c' : '#fff'}
                   strokeWidth={(rank >= 0 ? 14 : 6) * frame.k}
                   strokeLinejoin="round"
@@ -321,6 +373,35 @@ export function StartPicker({
               </g>
             );
           }
+          // A power is named on its ground, on a banner; nothing else is named in a scenario.
+          const power = powerAt(map, t.id);
+          if (power !== null) {
+            const width = Math.max(power.length * nameFont * 0.62, nameFont * 4);
+            return (
+              <g key={`n${t.id}`} pointerEvents="none">
+                <rect
+                  x={x - width / 2}
+                  y={y - nameFont * 0.85}
+                  width={width}
+                  height={nameFont * 1.7}
+                  rx={nameFont * 0.4}
+                  fill={INK}
+                />
+                <text
+                  x={x}
+                  y={y}
+                  fontSize={nameFont}
+                  fontWeight={700}
+                  fill="#ffcf5c"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {power}
+                </text>
+              </g>
+            );
+          }
+          if (map.scenario !== undefined) return null;
           if (frame.tiny.has(t.id) || begins.has(t.id)) return null;
           return (
             <text

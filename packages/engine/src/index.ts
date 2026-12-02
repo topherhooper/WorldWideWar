@@ -23,10 +23,13 @@ export {
   draftOrder,
   MAX_START_CHOICES,
   pickProblem,
+  powerAt,
   REAL_MAPS,
   realMap,
   realMapInfo,
+  scenariosFor,
   type RealMapInfo,
+  type ScenarioInfo,
   type StartWish,
 } from './maps/real.js';
 export {

@@ -71,6 +71,8 @@ export interface WarGameDoc extends GameDocBase {
    * maps, which keep the made-up world in their `mapJson`.
    */
   mapId?: string;
+  /** The historical start the host chose for this map, if any (engine maps/real.ts). */
+  scenarioId?: string;
   /**
    * Lobby only: where each seat would like to start, slot to its places, best first. A bare
    * number is the one-place form written before the ranked draft.

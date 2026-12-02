@@ -10,7 +10,16 @@ import { resolveTurn } from '../resolve.js';
 import { seatsHeld, seatsStanding } from '../seats.js';
 import { playBotGame } from '../simulate.js';
 import { checkVictory, rankPlayers } from '../victory.js';
-import { assignStarts, draftOrder, pickProblem, REAL_MAPS, realMap, realMapInfo } from './real.js';
+import {
+  assignStarts,
+  draftOrder,
+  pickProblem,
+  powerAt,
+  REAL_MAPS,
+  realMap,
+  realMapInfo,
+  scenariosFor,
+} from './real.js';
 
 const idOf = (map: ReturnType<typeof realMap>, name: string): number => {
   const found = map.territories.find((t) => t.name === name);
@@ -161,6 +170,74 @@ describe('the real maps', () => {
       });
     });
   }
+});
+
+describe('historical starts', () => {
+  it('offer Europe 1914 with its seven great powers, and one for each other map', () => {
+    expect(scenariosFor('europe')).toEqual([
+      expect.objectContaining({ id: '1914', name: 'The Great Powers', powers: 7 }),
+    ]);
+    expect(scenariosFor('us')[0]).toMatchObject({ id: '1861', powers: 8 });
+    expect(scenariosFor('tennessee')[0]?.powers).toBe(12);
+    expect(scenariosFor('atlantis')).toEqual([]);
+    // Every map can seat its largest table from its scenario's powers.
+    for (const info of REAL_MAPS) {
+      const scenario = scenariosFor(info.id)[0];
+      if (scenario === undefined) throw new Error('no scenario');
+      expect(scenario.powers).toBeGreaterThanOrEqual(info.maxPlayers);
+      expect(realMap(info.id, info.maxPlayers, 's', scenario.id).scenario?.powers).toHaveLength(
+        scenario.powers,
+      );
+    }
+  });
+
+  it('start every seat where a power did, neighbours or not', () => {
+    const map = realMap('europe', 7, '1914', '1914');
+    const capitals = map.starts.map((start) => start.capital);
+    expect([...capitals].sort()).toEqual(
+      (map.scenario?.powers ?? []).map((p) => p.territory).sort(),
+    );
+    // Germany and France share a border and both start there: history is not spread out.
+    expect(map.adjacency[idOf(map, 'Germany')]).toContain(idOf(map, 'France'));
+    expect(powerAt(map, idOf(map, 'Austria'))).toBe('Austria-Hungary');
+    expect(powerAt(map, idOf(map, 'Spain'))).toBeNull();
+    // Nobody starts on the same ground twice, extras included.
+    const claimed = map.starts.flatMap((start) => [start.capital, ...start.extra]);
+    expect(new Set(claimed).size).toBe(claimed.length);
+  });
+
+  it('let a seat ask for a power, give a clash to whoever is earlier, and nothing else', () => {
+    const map = realMap('europe', 4, 'draft', '1914');
+    const [uk, fr, es] = ['United Kingdom', 'France', 'Spain'].map((n) => idOf(map, n)) as [
+      number,
+      number,
+      number,
+    ];
+    expect(pickProblem(map, [], 0, es)).toBe('Spain is not one of the powers of The Great Powers');
+    expect(pickProblem(map, [uk], 1, uk)).toBe('United Kingdom is already taken');
+    // France is next door to Germany; in 1914 that is allowed.
+    expect(pickProblem(map, [idOf(map, 'Germany')], 1, fr)).toBeNull();
+
+    const [first, second] = draftOrder(map) as [number, number];
+    const wishes: number[][] = [[], [], [], []];
+    wishes[first] = [uk];
+    wishes[second] = [uk, fr];
+    const drafted = assignStarts(map, wishes, 'draft');
+    expect(drafted.starts[first]?.capital).toBe(uk);
+    expect(drafted.starts[second]?.capital).toBe(fr);
+    // With four at the table, the two who did not choose take the first powers still free.
+    const powers = (map.scenario?.powers ?? []).map((p) => p.territory);
+    for (const start of drafted.starts) expect(powers).toContain(start.capital);
+    expect(new Set(drafted.starts.map((start) => start.capital)).size).toBe(4);
+  });
+
+  it('refuse a scenario the map does not have, or a table bigger than its powers', () => {
+    expect(() => realMap('europe', 4, 's', '1066')).toThrow(/unknown scenario/);
+    expect(() => realMap('tennessee', 4, 's', 'cities')).not.toThrow();
+    // A free draft has none.
+    expect(realMap('europe', 4, 's').scenario).toBeUndefined();
+    expect(realMap('europe', 4, 's', null).scenario).toBeUndefined();
+  });
 });
 
 describe('seats', () => {

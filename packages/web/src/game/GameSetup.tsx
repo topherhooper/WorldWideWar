@@ -80,7 +80,11 @@ export function GameSetup({ view, onChanged }: Props) {
   // A real map seats only so many.
   const seatsOn = view.mapId != null ? realMapInfo(view.mapId) : null;
   const minSeats = seatsOn?.minPlayers ?? MIN_PLAYERS;
-  const maxSeats = seatsOn?.maxPlayers ?? MAX_PLAYERS;
+  // A historical start seats one player to a power.
+  const maxSeats = Math.min(
+    seatsOn?.maxPlayers ?? MAX_PLAYERS,
+    view.map.scenario?.powers.length ?? MAX_PLAYERS,
+  );
 
   return (
     <div className="game-setup">

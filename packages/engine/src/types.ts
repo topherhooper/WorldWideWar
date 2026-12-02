@@ -51,6 +51,18 @@ export interface StartingPosition {
   extra: TerritoryId[];
 }
 
+/** A historical start: named powers, each in the territory it starts from. */
+export interface Scenario {
+  id: string;
+  /** "The Great Powers" */
+  name: string;
+  /** "1914" */
+  year: string;
+  /** One sentence of what the moment was. */
+  line: string;
+  powers: { name: string; territory: TerritoryId }[];
+}
+
 /** A historical disaster that swallows a real map from where it really began. */
 export interface Catastrophe {
   id: string;
@@ -81,6 +93,11 @@ export interface GeneratedMap {
   adjacency: TerritoryId[][];
   /** Which real map this is (maps/real.ts). Absent on a made-up world. */
   mapId?: string;
+  /**
+   * A moment from history the game starts from, when the host chose one over a free draft:
+   * each seat is one of its powers and starts where that power did. Absent for a free draft.
+   */
+  scenario?: Scenario;
   /**
    * How many seats each territory sends to the map's parliament, by territory id: electoral
    * votes on the United States, seats by population elsewhere. On a map that has them, winning

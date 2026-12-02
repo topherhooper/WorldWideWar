@@ -21,6 +21,7 @@ import {
   presetRules,
   realMap,
   realMapInfo,
+  scenariosFor,
   redact,
   substream,
   tiersWarnings,
@@ -463,6 +464,22 @@ export async function updateConfig(
         `${mapInfo.name} takes ${mapInfo.minPlayers} to ${mapInfo.maxPlayers} players`,
       );
     }
+    // A historical start belongs to its map: moving to another map goes back to a free draft
+    // unless the host names one for the new map in the same breath.
+    const scenarioId =
+      req.scenario !== undefined
+        ? req.scenario
+        : mapId === game.mapId
+          ? (game.scenarioId ?? null)
+          : null;
+    if (scenarioId !== null) {
+      const scenario =
+        mapId === undefined ? undefined : scenariosFor(mapId).find((s) => s.id === scenarioId);
+      if (scenario === undefined) throw new HttpError(400, 'unknown scenario');
+      if (playerCount > scenario.powers) {
+        throw new HttpError(400, `${scenario.name} has ${scenario.powers} powers, one to a player`);
+      }
+    }
     const turnMinutes = req.turnMinutes ?? game.turnMinutes;
     const turnCap = req.turnCap ?? effectiveRules(game).turnCap;
     if (!Number.isInteger(playerCount) || playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
@@ -490,7 +507,11 @@ export async function updateConfig(
     const preset = presetById(game.presetId ?? game.rules.contest ?? 'pact');
     if (preset === null) throw new HttpError(500, 'game has no recognisable preset');
 
-    if (playerCount !== game.playerCount || mapId !== game.mapId) {
+    if (
+      playerCount !== game.playerCount ||
+      mapId !== game.mapId ||
+      scenarioId !== (game.scenarioId ?? null)
+    ) {
       if (game.seats.slice(playerCount).some((seat) => seat !== null)) {
         throw new HttpError(409, 'players are already seated beyond that count');
       }
@@ -498,9 +519,11 @@ export async function updateConfig(
       game.mapJson = serializeMap(
         mapId === undefined
           ? generateMap(randomUUID(), playerCount)
-          : realMap(mapId, playerCount, randomUUID()),
+          : realMap(mapId, playerCount, randomUUID(), scenarioId),
       );
       if (mapId !== undefined) game.mapId = mapId;
+      if (scenarioId === null) delete game.scenarioId;
+      else game.scenarioId = scenarioId;
       // Picks were for the old map or the old table.
       delete game.picks;
       game.seats = Array.from({ length: playerCount }, (_, slot) => game.seats[slot] ?? null);
@@ -574,11 +597,15 @@ export async function pickStart(
       : req?.territory === null || req?.territory === undefined
         ? []
         : [req.territory];
-    const places = parseMap(game).territories.length;
+    const lobbyMap = parseMap(game);
+    const places = lobbyMap.territories.length;
+    // In a historical start the only places to ask for are where its powers start.
+    const powers = lobbyMap.scenario?.powers.map((power) => power.territory);
     if (
       wanted.length > MAX_START_CHOICES ||
       new Set(wanted).size !== wanted.length ||
-      wanted.some((t) => !Number.isInteger(t) || t < 0 || t >= places)
+      wanted.some((t) => !Number.isInteger(t) || t < 0 || t >= places) ||
+      (powers !== undefined && wanted.some((t) => !powers.includes(t)))
     ) {
       throw new HttpError(400, `name up to ${MAX_START_CHOICES} different places on the map`);
     }
