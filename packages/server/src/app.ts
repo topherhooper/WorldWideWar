@@ -8,6 +8,7 @@ import type {
   SubmitLobbyListRequest,
   SubmitOrdersRequest,
   TakePartySeatRequest,
+  PickStartRequest,
   UpdateConfigRequest,
   UpdatePartyConfigRequest,
   UpdateSacreConfigRequest,
@@ -24,6 +25,7 @@ import {
   deleteGame,
   getView,
   joinGame,
+  pickStart,
   listGames,
   readReport,
   resolveNow,
@@ -388,6 +390,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       api.post('/games/:id/config', async (req) => {
         const { id } = req.params as { id: string };
         return updateConfig(db, id, req.user, req.body as UpdateConfigRequest);
+      });
+
+      // Where a seated player starts, on a real map.
+      api.post('/games/:id/pick', async (req) => {
+        const { id } = req.params as { id: string };
+        return pickStart(db, id, req.user, (req.body ?? {}) as PickStartRequest);
       });
 
       api.post('/games/:id/resolve', async (req) => {

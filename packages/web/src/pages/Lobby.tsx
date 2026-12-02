@@ -6,6 +6,8 @@ import { api, ApiError } from '../api.js';
 import { DeleteGame } from '../game/DeleteGame.js';
 import { GameSetup } from '../game/GameSetup.js';
 import { LobbyInvite } from '../LobbyInvite.js';
+import { useMood } from '@www/site/scenes';
+import { MapChooser, StartPicker } from '../game/StartPicker.js';
 import { playerColor } from '../format.js';
 
 const TIER_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -33,6 +35,8 @@ export function Lobby({ view, onChanged }: Props) {
     }
   };
 
+  // A war is fought under a heavy sky.
+  useMood('storm');
   const openSeats = view.seats.filter((s) => !s.taken).length;
   const isTiers = view.contest === 'tiers';
   const myListIn = view.mySlot !== null && view.lobbyListSlots.includes(view.mySlot);
@@ -52,6 +56,33 @@ export function Lobby({ view, onChanged }: Props) {
         isHost={view.mySlot === 0}
         seated={view.seats.filter((s) => s.taken).map((s) => s.name)}
       />
+      {view.mapId !== null && (
+        <>
+          <MapChooser
+            mapId={view.mapId}
+            canChange={view.mySlot === 0}
+            busy={busy}
+            onChange={(mapId) => void run(() => api.updateConfig(view.id, { mapId }))}
+          />
+          <h3 className="start-title">
+            {view.mySlot === null
+              ? 'Where everyone starts'
+              : (view.picks[view.mySlot] ?? null) === null
+                ? 'Tap where you want to start'
+                : `You start in ${view.map.territories[view.picks[view.mySlot] as number]?.name ?? ''}`}
+          </h3>
+          <div className="map-wrap">
+            <StartPicker
+              map={view.map}
+              seats={view.seats.map((s) => (s.taken ? s.name : null))}
+              picks={view.picks}
+              mySlot={view.mySlot}
+              busy={busy}
+              onPick={(territory) => void run(() => api.pickStart(view.id, territory))}
+            />
+          </div>
+        </>
+      )}
       <ul className="seat-list">
         {view.seats.map((seat) => (
           <li key={seat.slot} className="seat">
@@ -61,6 +92,12 @@ export function Lobby({ view, onChanged }: Props) {
                 {seat.name}
                 {seat.isBot ? ' (bot)' : ''}
                 {seat.slot === view.mySlot ? ' — you' : ''}
+                {view.mapId !== null && !seat.isBot && (
+                  <span className="muted">
+                    {' '}
+                    · {view.map.territories[view.picks[seat.slot] ?? -1]?.name ?? 'still choosing'}
+                  </span>
+                )}
                 {isTiers && !seat.isBot && (
                   <span className={view.lobbyListSlots.includes(seat.slot) ? 'concord' : 'muted'}>
                     {view.lobbyListSlots.includes(seat.slot) ? ' ✓ list in' : ' — writing list'}

@@ -86,6 +86,13 @@ export interface WarGameView {
   /** Seats that have submitted their lobby list; [] outside a tiers lobby. */
   lobbyListSlots: number[];
   map: GeneratedMap;
+  /** Which real map the game is on. Null for a game made on a made-up world. */
+  mapId: string | null;
+  /**
+   * In the lobby of a real map: where each seat has picked to start, by slot, null for a seat
+   * that has not. Once the game starts the picks are the map's starts and this is empty.
+   */
+  picks: (number | null)[];
   /** Redacted for the viewer; null while in lobby. */
   state: GameState | null;
   mySlot: number | null;
@@ -193,8 +200,15 @@ export interface CreateGameRequest {
 
 export interface UpdateConfigRequest {
   playerCount?: number;
+  /** Change the real map. The table is resized to fit it if it has to be. */
+  mapId?: string;
   turnMinutes?: number;
   turnCap?: number;
+}
+
+/** A seated player picking where they start, or null to take the pick back. */
+export interface PickStartRequest {
+  territory: number | null;
 }
 
 export interface SubmitLobbyListRequest {

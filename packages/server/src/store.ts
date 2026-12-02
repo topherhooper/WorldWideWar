@@ -66,6 +66,13 @@ export interface WarGameDoc extends GameDocBase {
   /** Canonical JSON; null until the game starts. */
   stateJson: string | null;
   mapJson: string;
+  /**
+   * The real map the game is on (engine maps/real.ts). Absent on every game made before real
+   * maps, which keep the made-up world in their `mapJson`.
+   */
+  mapId?: string;
+  /** Lobby only: where each seat has picked to start, slot to territory. */
+  picks?: Record<string, number>;
 }
 
 export interface PartyGameDoc extends GameDocBase {

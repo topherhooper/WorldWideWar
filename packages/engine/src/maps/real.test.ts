@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+
+import { bfsDistances, isConnected } from '../graph.js';
+import { validateStructure } from '../mapgen/validate.js';
+import { playBotGame } from '../simulate.js';
+import { assignStarts, pickProblem, REAL_MAPS, realMap, realMapInfo } from './real.js';
+
+const idOf = (map: ReturnType<typeof realMap>, name: string): number => {
+  const found = map.territories.find((t) => t.name === name);
+  if (found === undefined) throw new Error(`no ${name}`);
+  return found.id;
+};
+
+describe('the real maps', () => {
+  it('are the United States, Europe and Tennessee, with the places you would expect', () => {
+    expect(REAL_MAPS.map((m) => m.id)).toEqual(['us', 'europe', 'tennessee']);
+    expect(realMap('us', 4, 's').territories).toHaveLength(48);
+    expect(realMap('tennessee', 4, 's').territories).toHaveLength(95);
+    const us = realMap('us', 4, 's');
+    // Borders are the real ones: Tennessee touches its eight neighbours and no others.
+    const neighbours = (us.adjacency[idOf(us, 'Tennessee')] ?? [])
+      .map((id) => us.territories[id]?.name)
+      .sort();
+    expect(neighbours).toEqual([
+      'Alabama',
+      'Arkansas',
+      'Georgia',
+      'Kentucky',
+      'Mississippi',
+      'Missouri',
+      'North Carolina',
+      'Virginia',
+    ]);
+    // Four Corners is a point, not a border.
+    expect(us.adjacency[idOf(us, 'Arizona')]).not.toContain(idOf(us, 'Colorado'));
+    const europe = realMap('europe', 4, 's');
+    expect(europe.adjacency[idOf(europe, 'France')]).toContain(idOf(europe, 'Spain'));
+    // The Channel is a sea lane, not a land border.
+    expect(
+      europe.edges.find(
+        (e) =>
+          [e.a, e.b].includes(idOf(europe, 'France')) &&
+          [e.a, e.b].includes(idOf(europe, 'United Kingdom')),
+      )?.kind,
+    ).toBe('sea');
+    expect(realMap('tennessee', 4, 's').territories.some((t) => t.name === 'Davidson')).toBe(true);
+  });
+
+  it('refuse a map that does not exist and a table the map cannot seat', () => {
+    expect(() => realMap('atlantis', 4, 's')).toThrow(/unknown map/);
+    expect(() => realMap('us', 9, 's')).toThrow(/2 to 8 players/);
+    expect(() => realMap('tennessee', 3, 's')).toThrow(/4 to 12 players/);
+    expect(realMapInfo('atlantis')).toBeNull();
+  });
+
+  for (const info of REAL_MAPS) {
+    describe(info.name, () => {
+      const counts = Array.from(
+        { length: info.maxPlayers - info.minPlayers + 1 },
+        (_, i) => info.minPlayers + i,
+      );
+
+      it('is one connected map of contiguous regions at every table size', () => {
+        for (const players of counts) {
+          const map = realMap(info.id, players, `seed-${players}`);
+          expect(isConnected(map.adjacency)).toBe(true);
+          expect(validateStructure(map)).toEqual([]);
+          expect(map.territories).toHaveLength(info.territories);
+          expect(map.regions.every((r) => r.bonus >= 2 && r.bonus <= 8)).toBe(true);
+          expect(new Set(map.territories.flatMap((t) => [t.regionId])).size).toBe(
+            map.regions.length,
+          );
+        }
+      });
+
+      it('places everyone apart, with two neighbours each and a garrison everywhere else', () => {
+        for (const players of counts) {
+          const map = realMap(info.id, players, `seed-${players}`);
+          expect(map.starts.map((s) => s.slot)).toEqual(
+            counts.slice(0, 0).concat(Array.from({ length: players }, (_, i) => i)),
+          );
+          const capitals = map.starts.map((s) => s.capital);
+          expect(new Set(capitals).size).toBe(players);
+          for (const capital of capitals) {
+            const dist = bfsDistances(map.adjacency, capital);
+            for (const other of capitals) {
+              if (other !== capital) expect(dist[other]).toBeGreaterThanOrEqual(2);
+            }
+          }
+          const claimed = map.starts.flatMap((s) => [s.capital, ...s.extra]);
+          expect(new Set(claimed).size).toBe(claimed.length);
+          for (const start of map.starts) {
+            expect(start.extra.length).toBeGreaterThan(0);
+            for (const id of start.extra) expect(map.adjacency[start.capital]).toContain(id);
+          }
+          expect(Object.keys(map.neutralGarrisons)).toHaveLength(info.territories - claimed.length);
+        }
+      });
+
+      it('has a storm that takes the edges first and never the middle', () => {
+        const map = realMap(info.id, info.minPlayers, 'storm');
+        expect(map.collapseWaves.length).toBeGreaterThan(0);
+        expect(map.collapseWaves.length).toBeLessThanOrEqual(6);
+        const inWave = map.collapseWaves.flat();
+        expect(new Set(inWave).size).toBe(inWave.length);
+        map.collapseWaves.forEach((wave, index) => {
+          for (const id of wave) expect(map.territories[id]?.wave).toBe(index);
+        });
+        const safe = map.territories.filter((t) => t.wave === -1).map((t) => t.id);
+        expect(safe.length).toBeGreaterThan(1);
+        // What survives is one piece of ground, so the endgame has somewhere to happen.
+        const survivors = new Set(safe);
+        const reach = bfsDistances(map.adjacency, safe[0] as number, (id) => survivors.has(id));
+        expect(safe.every((id) => (reach[id] as number) >= 0)).toBe(true);
+      });
+
+      it('plays a whole game of bots without falling over, small table and full', () => {
+        for (const players of [info.minPlayers, info.maxPlayers]) {
+          const map = realMap(info.id, players, `bots-${players}`);
+          const game = playBotGame({ seed: `bots-${players}`, playerCount: players, map });
+          expect(game.turns).toBeGreaterThan(0);
+        }
+      });
+    });
+  }
+});
+
+describe('picking where you start', () => {
+  const map = realMap('us', 4, 'picks');
+  const [tn, ky, ca, me] = ['Tennessee', 'Kentucky', 'California', 'Maine'].map((n) =>
+    idOf(map, n),
+  ) as [number, number, number, number];
+
+  it('gives each seat the place it picked, and places the rest far from them', () => {
+    const drafted = assignStarts(map, [tn, null, ca, null], 'picks');
+    expect(drafted.starts[0]?.capital).toBe(tn);
+    expect(drafted.starts[2]?.capital).toBe(ca);
+    const others = [drafted.starts[1]?.capital, drafted.starts[3]?.capital] as number[];
+    for (const placed of others) {
+      for (const picked of [tn, ca]) {
+        expect(bfsDistances(drafted.adjacency, picked)[placed]).toBeGreaterThanOrEqual(2);
+      }
+    }
+    // Garrisons are worked out again around the new starts.
+    expect(drafted.neutralGarrisons[tn]).toBeUndefined();
+    expect(drafted.neutralGarrisons[ca]).toBeUndefined();
+    // The map it was made from is untouched: a lobby can be drafted more than once.
+    expect(map.starts).not.toEqual(drafted.starts);
+  });
+
+  it('says why a pick is not allowed: taken, or next door to another start', () => {
+    expect(pickProblem(map, [tn, null], 1, tn)).toBe('Tennessee is already taken');
+    expect(pickProblem(map, [tn, null], 1, ky)).toBe('Kentucky is right next to Tennessee');
+    expect(pickProblem(map, [tn, null], 1, me)).toBeNull();
+    expect(pickProblem(map, [tn, null], 1, 999)).toMatch(/not a place/);
+    // Moving your own pick is never blocked by where you were.
+    expect(pickProblem(map, [tn, null], 0, ky)).toBeNull();
+  });
+
+  it('treats a pick that breaks the rules as no pick, so the game still starts', () => {
+    const drafted = assignStarts(map, [tn, ky, tn, 999], 'picks');
+    expect(drafted.starts[0]?.capital).toBe(tn);
+    const capitals = drafted.starts.map((s) => s.capital);
+    expect(new Set(capitals).size).toBe(4);
+    expect(capitals[1]).not.toBe(ky);
+  });
+
+  it('is the same every time for the same seed', () => {
+    expect(assignStarts(map, [tn], 'again').starts).toEqual(
+      assignStarts(map, [tn], 'again').starts,
+    );
+  });
+});

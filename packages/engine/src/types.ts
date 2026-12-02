@@ -16,6 +16,11 @@ export interface Territory {
   /** Integer-quantized, so the frozen map snapshot is exactly reproducible. */
   centroid: [number, number];
   polygon: [number, number][];
+  /**
+   * Other pieces of the same place, drawn with it: Michigan's Upper Peninsula, Sicily. Only
+   * real maps have any, and they are for drawing only; borders are in `edges`.
+   */
+  more?: [number, number][][];
   /** Which storm collapse wave removes this territory. -1 = never. */
   wave: number;
 }
@@ -56,6 +61,13 @@ export interface GeneratedMap {
   collapseWaves: TerritoryId[][];
   /** Adjacency lists, derived from `edges` and cached for the hot loops. */
   adjacency: TerritoryId[][];
+  /** Which real map this is (maps/real.ts). Absent on a made-up world. */
+  mapId?: string;
+  /**
+   * The map's extent, [minX, minY, maxX, maxY], when it does not fill the round world: a
+   * real map is as wide and as tall as the place is. Absent, the world is the circle.
+   */
+  box?: [number, number, number, number];
 }
 
 // ─── Orders ──────────────────────────────────────────────────────────────────

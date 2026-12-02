@@ -143,7 +143,7 @@ export function describeGame(ref: GameRef): InviteGameView {
     ...base,
     name,
     blurb:
-      'Take over a made-up map a turn at a time. You give your orders in secret, whenever you have a couple of minutes.',
+      'Take over a real map a turn at a time: the United States, Europe or Tennessee. You give your orders in secret, whenever you have a couple of minutes.',
     bring: daily
       ? 'Played on your phone over the days after. Join before it starts.'
       : 'Played on your phone, all in one go. Join before it starts.',
@@ -164,8 +164,8 @@ export function describeGame(ref: GameRef): InviteGameView {
     },
     steps: [
       preset?.coop === true
-        ? 'Everyone starts on one made-up map, on the same side, while a storm eats it from the edges.'
-        : 'Everyone starts with a corner of a made-up map.',
+        ? 'Everyone starts on one real map, on the same side, while a storm eats it from the edges.'
+        : 'Join, then pick where you start on the map. First come, first served.',
       'Each turn, whenever you have a couple of minutes, you place armies and give orders in secret.',
       preset === null || preset.contest === 'pact'
         ? 'You also secretly back one rival. Back each other and you both fight harder.'

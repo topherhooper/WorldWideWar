@@ -5,7 +5,9 @@ import {
   MAX_PLAYERS,
   MAX_TURN_CAP,
   MIN_PLAYERS,
+  DEFAULT_MAP_ID,
   MIN_TURN_CAP,
+  assignStarts,
   createInitialState,
   decideTiersList,
   generateMap,
@@ -13,8 +15,11 @@ import {
   makeTiersList,
   normalizeOrders,
   normalizeTiersList,
+  pickProblem,
   presetById,
   presetRules,
+  realMap,
+  realMapInfo,
   redact,
   substream,
   tiersWarnings,
@@ -29,6 +34,7 @@ import type {
   SeatView,
   SubmitOrdersRequest,
   SubmitOrdersResponse,
+  PickStartRequest,
   UpdateConfigRequest,
 } from './api-types.js';
 import type { NotifyDeps } from './notify.js';
@@ -89,7 +95,8 @@ export async function createGame(
   // The map ships to clients (and embeds its own seed), so it must not share
   // the combat seed — that one stays server-side and decides battle rolls.
   const seed = randomUUID();
-  const map = generateMap(randomUUID(), playerCount);
+  // New games are played on a real map; the host can change which in the lobby.
+  const map = realMap(DEFAULT_MAP_ID, playerCount, randomUUID());
   const seats: GameDoc['seats'] = Array.from({ length: playerCount }, () => null);
   seats[0] = { uid: user.uid, name: user.name, email: user.email, isBot: false };
 
@@ -108,6 +115,7 @@ export async function createGame(
     rules: presetRules(preset, playerCount, preset.defaultTurnCap),
     stateJson: null,
     mapJson: serializeMap(map),
+    mapId: DEFAULT_MAP_ID,
   };
 
   const ref = games(db).doc();
@@ -230,6 +238,8 @@ export async function getView(
     tiersTopic,
     lobbyListSlots,
     map: parseMap(game),
+    mapId: game.mapId ?? null,
+    picks: game.status === 'lobby' && game.mapId !== undefined ? picksBySlot(game) : [],
     state: state === null ? null : redact(state, mySlot),
     mySlot,
     myOrders,
@@ -277,8 +287,31 @@ async function readLobbyLists(
   return lists;
 }
 
-function canActivate(game: WarGameDoc, lobbyLists: readonly (string[] | null)[]): boolean {
+/** Where each seat has picked to start, by slot; null where a seat has not. */
+function picksBySlot(game: WarGameDoc): (number | null)[] {
+  return Array.from({ length: game.playerCount }, (_, slot) => game.picks?.[String(slot)] ?? null);
+}
+
+/**
+ * Whether a full table may begin on its own. `force` is the host saying "start now", which
+ * does not wait for anyone to pick a start.
+ */
+function canActivate(
+  game: WarGameDoc,
+  lobbyLists: readonly (string[] | null)[],
+  force = false,
+): boolean {
   if (!game.seats.every((seat) => seat !== null)) return false;
+  // On a real map players pick where they start. Once anyone has, a full table waits for the
+  // rest, so the last to sit down is not placed by the game while they are still looking.
+  // A table where nobody picks starts as it always did, each seat placed apart.
+  if (!force && game.mapId !== undefined) {
+    const picks = picksBySlot(game);
+    const humans = humanSlots(game.seats);
+    if (picks.some((p) => p !== null) && !humans.every((slot) => picks[slot] !== null)) {
+      return false;
+    }
+  }
   if ((game.rules.contest ?? 'pact') !== 'tiers') return true;
   // A seat is not ready until its first list is in.
   return humanSlots(game.seats).every((slot) => normalizeTiersList(lobbyLists[slot]) !== null);
@@ -287,7 +320,14 @@ function canActivate(game: WarGameDoc, lobbyLists: readonly (string[] | null)[])
 /** Mutates `doc` in place: the game begins now. */
 function activate(doc: WarGameDoc, now: Timestamp, lobbyLists: readonly (string[] | null)[]): void {
   doc.status = 'active';
-  const map = parseMap(doc);
+  let map = parseMap(doc);
+  if (doc.mapId !== undefined) {
+    // The picks become the map's starts, with everyone who did not pick placed apart from
+    // them. Seeded by the map's own seed, which is already public; the combat seed stays put.
+    map = assignStarts(map, picksBySlot(doc), map.seed);
+    doc.mapJson = serializeMap(map);
+    delete doc.picks;
+  }
   const state = createInitialState(map, effectiveRules(doc));
   if ((doc.rules.contest ?? 'pact') === 'tiers') {
     for (let slot = 0; slot < doc.playerCount; slot++) {
@@ -358,7 +398,7 @@ export async function startGame(
       (seat, slot) =>
         seat ?? { uid: null, name: BOT_NAMES[slot % BOT_NAMES.length], email: null, isBot: true },
     );
-    if (!canActivate(game, lobbyLists)) {
+    if (!canActivate(game, lobbyLists, true)) {
       throw new HttpError(409, 'waiting for tier lists from seated players');
     }
     activate(game, Timestamp.now(), lobbyLists);
@@ -385,7 +425,28 @@ export async function updateConfig(
     if (game.createdBy !== user.uid) throw new HttpError(403, 'only the creator can configure');
     if (game.status !== 'lobby') throw new HttpError(409, 'game already started');
 
-    const playerCount = req.playerCount ?? game.playerCount;
+    // A real map seats only so many. Changing the map resizes the table to fit unless the
+    // host said a size; a size the map cannot seat is refused, not rounded.
+    const mapId = req.mapId ?? game.mapId;
+    const mapInfo = mapId === undefined ? null : realMapInfo(mapId);
+    if (mapId !== undefined && mapInfo === null) throw new HttpError(400, 'unknown map');
+    const playerCount =
+      req.playerCount ??
+      (mapInfo === null
+        ? game.playerCount
+        : Math.min(mapInfo.maxPlayers, Math.max(mapInfo.minPlayers, game.playerCount)));
+    if (
+      mapInfo !== null &&
+      Number.isInteger(playerCount) &&
+      playerCount >= MIN_PLAYERS &&
+      playerCount <= MAX_PLAYERS &&
+      (playerCount < mapInfo.minPlayers || playerCount > mapInfo.maxPlayers)
+    ) {
+      throw new HttpError(
+        400,
+        `${mapInfo.name} takes ${mapInfo.minPlayers} to ${mapInfo.maxPlayers} players`,
+      );
+    }
     const turnMinutes = req.turnMinutes ?? game.turnMinutes;
     const turnCap = req.turnCap ?? effectiveRules(game).turnCap;
     if (!Number.isInteger(playerCount) || playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
@@ -413,17 +474,65 @@ export async function updateConfig(
     const preset = presetById(game.presetId ?? game.rules.contest ?? 'pact');
     if (preset === null) throw new HttpError(500, 'game has no recognisable preset');
 
-    if (playerCount !== game.playerCount) {
+    if (playerCount !== game.playerCount || mapId !== game.mapId) {
       if (game.seats.slice(playerCount).some((seat) => seat !== null)) {
         throw new HttpError(409, 'players are already seated beyond that count');
       }
-      game.mapJson = serializeMap(generateMap(randomUUID(), playerCount));
+      // A lobby made before real maps keeps its made-up world until the host picks a map.
+      game.mapJson = serializeMap(
+        mapId === undefined
+          ? generateMap(randomUUID(), playerCount)
+          : realMap(mapId, playerCount, randomUUID()),
+      );
+      if (mapId !== undefined) game.mapId = mapId;
+      // Picks were for the old map or the old table.
+      delete game.picks;
       game.seats = Array.from({ length: playerCount }, (_, slot) => game.seats[slot] ?? null);
       game.playerCount = playerCount;
     }
     game.turnMinutes = turnMinutes;
     game.rules = presetRules(preset, playerCount, turnCap);
 
+    tx.set(games(db).doc(gameId), game);
+    return game;
+  });
+  return getView(db, gameId, user, doc);
+}
+
+/**
+ * A seated player picks where they start on a real map, or takes the pick back. First come,
+ * first served, and never next door to somebody else's pick. If that was the last pick a full
+ * table was waiting for, the game begins.
+ */
+export async function pickStart(
+  db: Firestore,
+  gameId: string,
+  user: AuthedUser,
+  req: PickStartRequest,
+): Promise<GameView> {
+  const doc = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(games(db).doc(gameId));
+    if (!snap.exists) throw new HttpError(404, 'game not found');
+    const game = asWarDoc(snap.data() as GameDoc, 'start to pick');
+    if (game.status !== 'lobby') throw new HttpError(409, 'game already started');
+    if (game.mapId === undefined) throw new HttpError(409, 'this map places everyone itself');
+    const slot = slotOf(game, user.uid);
+    if (slot === null) throw new HttpError(403, 'not seated in this game');
+
+    const picks = { ...(game.picks ?? {}) };
+    const territory = req?.territory ?? null;
+    if (territory === null) {
+      delete picks[String(slot)];
+    } else {
+      if (!Number.isInteger(territory)) throw new HttpError(400, 'bad territory');
+      const problem = pickProblem(parseMap(game), picksBySlot(game), slot, territory);
+      if (problem !== null) throw new HttpError(409, problem);
+      picks[String(slot)] = territory;
+    }
+    game.picks = picks;
+
+    const lobbyLists = await readLobbyLists(tx, db, gameId, game);
+    if (canActivate(game, lobbyLists)) activate(game, Timestamp.now(), lobbyLists);
     tx.set(games(db).doc(gameId), game);
     return game;
   });

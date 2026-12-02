@@ -90,6 +90,81 @@
   height: auto;
   display: block;
 }
+/* A map much wider than it is tall (Tennessee) is drawn tall enough to read, and scrolled. */
+.map-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.map-scroll .map {
+  width: auto;
+  min-width: 100%;
+  height: clamp(18rem, 60vh, 32rem);
+}
+/* Any other real map fits a wide screen; on a phone it is drawn big enough to tap and dragged. */
+.map-pan {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 40rem) {
+  .map-pan .map {
+    width: 44rem;
+  }
+}
+
+/* ── the lobby: which map, and where everyone starts ── */
+.map-chooser {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.map-chooser button {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.6rem 0.7rem;
+  border: 3px solid transparent;
+  border-radius: 16px;
+  background: var(--board);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-weight: 400;
+  opacity: 0.7;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.map-chooser button:disabled {
+  opacity: 0.45;
+}
+.map-chooser svg {
+  width: 100%;
+  height: 5.5rem;
+}
+.map-chooser strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+.map-chooser span {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.map-chooser button[aria-pressed='true'] {
+  opacity: 1;
+  border-color: #ffcf5c;
+  background: #fff;
+  transform: rotate(-1deg) scale(1.02);
+}
+.start-title {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.35rem;
+  color: var(--accent);
+}
+.start-picker g.is-open {
+  cursor: pointer;
+}
+.start-picker g.is-open:hover polygon {
+  filter: brightness(1.08) saturate(1.25);
+}
 
 /* Sized via the SVG font-size attribute (map units), so counts stay readable
    at any zoom — a px size here would override it. */

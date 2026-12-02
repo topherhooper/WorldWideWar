@@ -31,6 +31,9 @@ export const api = {
   getGame: (id: string) => apiFetch<AnyGameView>('GET', `/api/games/${id}`),
   join: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/join`),
   start: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/start`),
+  /** Where a seated player starts on a real map; null takes the pick back. */
+  pickStart: (id: string, territory: number | null) =>
+    apiFetch<GameView>('POST', `/api/games/${id}/pick`, { territory }),
   updateConfig: (id: string, req: UpdateConfigRequest) =>
     apiFetch<GameView>('POST', `/api/games/${id}/config`, req),
   resolveNow: (id: string) => apiFetch<GameView>('POST', `/api/games/${id}/resolve`),
