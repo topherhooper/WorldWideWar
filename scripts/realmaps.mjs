@@ -10,7 +10,7 @@
 // us-atlas is the US Census Bureau's cartographic boundary files, world-atlas is Natural
 // Earth; both are public domain.
 //
-// It writes packages/engine/src/maps/data/<id>.ts, one string of JSON each, which is what the
+// It writes packages/engine/src/maps/atlas/<id>.ts, one string of JSON each, which is what the
 // engine ships. No dependencies on purpose: this PC has no pnpm, and a TopoJSON file is simple
 // enough to read by hand.
 //
@@ -27,7 +27,7 @@ import path from 'node:path';
 
 const SRC = process.argv[2];
 if (!SRC) throw new Error('usage: node scripts/realmaps.mjs <source dir>');
-const OUT = path.join(import.meta.dirname, '../packages/engine/src/maps/data');
+const OUT = path.join(import.meta.dirname, '../packages/engine/src/maps/atlas');
 
 /** World radius, the same unit the made-up maps use (mapgen/points.ts). */
 const RADIUS = 10_000;

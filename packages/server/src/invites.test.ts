@@ -71,7 +71,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
     const id = await make();
     const first = await rsvpInvite(db, mail(), id, { ...dana, answer: 'maybe' });
     expect(first.invite.maybe).toEqual(['Dana']);
-    expect(first.invite.you).toEqual({ name: 'Dana', email: 'dana@friends.test', answer: 'maybe' });
+    expect(first.invite.you).toEqual({
+      name: 'Dana',
+      email: 'dana@friends.test',
+      answer: 'maybe',
+      plus: 0,
+    });
     // the token shows the page their own answer again
     expect((await getInvitePublic(db, id, first.token)).you?.answer).toBe('maybe');
     expect((await getInvitePublic(db, id, 'not-a-token')).you).toBeNull();
@@ -228,6 +233,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('invites', () => {
       name: 'Dana',
       email: 'dana@friends.test',
       answer: 'yes',
+      plus: 0,
     });
     expect(await statusOf(cancelInvite(db, id, bob))).toBe(403);
     await cancelInvite(db, id, alice);
