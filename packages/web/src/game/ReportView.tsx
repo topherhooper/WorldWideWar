@@ -1,8 +1,11 @@
+import { useMemo } from 'react';
 import { describeEvent } from '@www/engine';
-import type { GeneratedMap, PactResult, TiersResult, TurnReport } from '@www/engine';
+import type { GeneratedMap, TiersResult, TurnReport } from '@www/engine';
 import type { GameView } from '@www/server/api-types';
 
 import { playerColor } from '../format.js';
+import { frontPage } from './frontPage.js';
+import { mapFrame, outlines } from './mapFrame.js';
 
 interface Props {
   view: GameView;
@@ -10,228 +13,169 @@ interface Props {
   report: TurnReport;
 }
 
-const tName = (map: GeneratedMap, id: number): string => map.territories[id]?.name ?? `#${id}`;
+/** The picture on the front page: the map, with what changed hands inked in. */
+function ChangedMap({
+  map,
+  changed,
+}: {
+  map: GeneratedMap;
+  changed: { territory: number; winner: number | null }[];
+}) {
+  const frame = useMemo(() => mapFrame(map), [map]);
+  const now = new Map(changed.map((c) => [c.territory, c.winner]));
+  return (
+    <figure className="paper-map">
+      <svg viewBox={frame.viewBox} role="img" aria-label="What changed hands">
+        {map.territories.flatMap((t) =>
+          outlines(t).map((points, i) => {
+            const winner = now.get(t.id);
+            return (
+              <polygon
+                key={`${t.id}-${i}`}
+                points={points}
+                fill={
+                  winner === undefined
+                    ? '#e4dccb'
+                    : winner === null
+                      ? '#8a8578'
+                      : playerColor(winner)
+                }
+                stroke="#2a1c3d"
+                strokeOpacity={winner === undefined ? 0.25 : 0.9}
+                strokeWidth={(winner === undefined ? 3 : 9) * frame.k}
+              />
+            );
+          }),
+        )}
+      </svg>
+      <figcaption>What changed hands</figcaption>
+    </figure>
+  );
+}
 
+/**
+ * Last turn, as the front page of a newspaper. The paper is named for the map, the headline
+ * is whatever the story was (frontPage.ts decides), and the rest is the turn by section.
+ */
 export function ReportView({ view, map, report }: Props) {
   const seatName = (slot: number | null): string =>
-    slot === null ? 'Neutral' : (view.seats[slot]?.name ?? `seat ${slot}`);
+    slot === null ? 'nobody' : (view.seats[slot]?.name ?? `seat ${slot}`);
+  const page = useMemo(
+    () => frontPage(report, map, seatName),
+    // seatName reads only the seats, which do not change within a report.
+    [report, map, view.seats],
+  );
+  const tiers = report.tiers ?? [];
+  const events = report.world.filter(
+    (w) => w.kind === 'global_event' || w.kind === 'event_announced',
+  );
 
-  const Dot = ({ slot }: { slot: number | null }) =>
-    slot === null ? null : <span className="seat-dot" style={{ background: playerColor(slot) }} />;
-
-  const pactLine = (p: PactResult) => {
-    switch (p.outcome) {
-      case 'betrayal':
-        return (
-          <span className="betrayal">
-            <Dot slot={p.slot} /> {seatName(p.slot)} BETRAYED {seatName(p.partner)}
-          </span>
-        );
-      case 'betrayed':
-        return null; // rendered from the betrayer's row
-      case 'mutual_treachery':
-        return p.partner !== null && p.slot < p.partner ? (
-          <span className="betrayal">
-            <Dot slot={p.slot} /> {seatName(p.slot)} and {seatName(p.partner)} betrayed each other
-          </span>
-        ) : null;
-      case 'concord':
-        return p.partner !== null && p.slot < p.partner ? (
-          <span className="concord">
-            <Dot slot={p.slot} /> {seatName(p.slot)} and {seatName(p.partner)} kept concord
-            {p.streak > 1 ? ` (${p.streak} turns)` : ''}
-          </span>
-        ) : null;
-      case 'spurned':
-        return (
-          <span className="muted">
-            {seatName(p.slot)} pledged {seatName(p.pledged)}, who looked elsewhere
-          </span>
-        );
-      case 'courted':
-        return <span className="muted">{seatName(p.slot)} was courted</span>;
-      case 'abstain':
-        return null;
-    }
-  };
+  const Section = ({ title, lines }: { title: string; lines: string[] }) =>
+    lines.length === 0 ? null : (
+      <section>
+        <h4>{title}</h4>
+        {lines.map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+      </section>
+    );
 
   return (
-    <section className="report">
-      <h3>
-        Turn {report.turn}: {report.headline}
+    <article className="paper">
+      <header className="paper-head">
+        <p className="paper-name">{page.paper}</p>
+        <p className="paper-line">
+          <span>Turn {report.turn}</span>
+          <span>{view.presetName}</span>
+          <span>Price: one army</span>
+        </p>
+      </header>
+
+      <h3
+        className="paper-headline"
+        style={page.lead !== null ? { ['--lead' as string]: playerColor(page.lead) } : undefined}
+      >
+        {page.headline}
       </h3>
+      <p className="paper-deck">{page.deck}</p>
 
-      <ul className="report-list">
-        {report.pacts.map((p, i) => {
-          const line = pactLine(p);
-          return line === null ? null : <li key={`p${i}`}>{line}</li>;
-        })}
-      </ul>
+      {page.changed.length > 0 && <ChangedMap map={map} changed={page.changed} />}
 
-      {(report.tiers ?? []).length > 0 && (
-        <div className="tiers-report">
-          <h4>Tier lists revealed{report.revealedTopic ? ` — ${report.revealedTopic}` : ''}</h4>
-          {view.rules.tiersPayout === 'pooled' &&
-            (() => {
-              // The pool is the sum of what everyone put in — including players
-              // with no land left, whose reads are the only thing they can still
-              // contribute. Splitting it is the engine's job; showing the total
-              // is what tells the table whether the round paid for itself.
-              const pool = (report.tiers ?? []).reduce(
-                (sum: number, r: TiersResult) => sum + (r.incomeDelta ?? 0),
-                0,
-              );
-              const holders = view.state?.status.filter((st) => st === 'active').length ?? 0;
-              return (
-                <p className={pool >= 0 ? 'concord' : 'betrayal'}>
-                  The coalition read itself for <strong>{pool}</strong>{' '}
-                  {Math.abs(pool) === 1 ? 'army' : 'armies'}
-                  {holders > 0 && pool !== 0
-                    ? `, split among the ${holders} still holding ground`
-                    : ''}
-                  .
+      <div className="paper-columns">
+        <Section title="Politics" lines={page.politics} />
+        <Section title="The front" lines={page.front} />
+        <Section title="The weather" lines={page.weather} />
+        <Section title="Money" lines={page.money} />
+        {events.length > 0 && (
+          <section>
+            <h4>Notices</h4>
+            {events.map((w, i) =>
+              w.kind === 'global_event' || w.kind === 'event_announced' ? (
+                <p key={i}>
+                  {w.kind === 'global_event' ? 'In effect' : 'Announced for next turn'}:{' '}
+                  {describeEvent(w.id)}
                 </p>
-              );
-            })()}
-          <ul className="report-list">
-            {(report.tiers ?? []).map((t: TiersResult) => (
-              <li key={`t${t.slot}`}>
-                <Dot slot={t.slot} /> <strong>{seatName(t.slot)}</strong>
-                {t.revealed !== null ? (
-                  <span className="muted"> — {t.revealed.join(' › ')}</span>
-                ) : (
-                  <span className="muted"> — wrote no list</span>
-                )}
+              ) : null,
+            )}
+          </section>
+        )}
+
+        {tiers.length > 0 && (
+          <section>
+            <h4>The lists{report.revealedTopic ? `: ${report.revealedTopic}` : ''}</h4>
+            {view.rules.tiersPayout === 'pooled' &&
+              (() => {
+                // The pool is the sum of what everyone put in, including players with no
+                // land left, whose reads are the only thing they can still contribute.
+                const pool = tiers.reduce(
+                  (sum: number, r: TiersResult) => sum + (r.incomeDelta ?? 0),
+                  0,
+                );
+                const holders = view.state?.status.filter((st) => st === 'active').length ?? 0;
+                return (
+                  <p>
+                    The coalition read itself for <strong>{pool}</strong>{' '}
+                    {Math.abs(pool) === 1 ? 'army' : 'armies'}
+                    {holders > 0 && pool !== 0
+                      ? `, split among the ${holders} still holding ground`
+                      : ''}
+                    .
+                  </p>
+                );
+              })()}
+            {tiers.map((t: TiersResult) => (
+              <p key={`t${t.slot}`}>
+                <strong>{seatName(t.slot)}</strong>
+                {t.revealed !== null ? `: ${t.revealed.join(' › ')}` : ' wrote no list'}
                 {t.guesses.map((g, i) => (
-                  <div key={i} className="muted">
-                    read {seatName(g.target)}: {g.score}/12
-                  </div>
+                  <span key={i} className="paper-aside">
+                    read {seatName(g.target)} {g.score}/12
+                  </span>
                 ))}
                 {t.bestRead !== null && t.bestRead.score >= 10 && (
-                  <div className="concord">
-                    {seatName(t.bestRead.guesser)} read {seatName(t.slot)} like a book —{' '}
+                  <span className="paper-aside">
+                    {seatName(t.bestRead.guesser)} read {seatName(t.slot)} like a book,{' '}
                     {t.bestRead.score}/12
-                  </div>
+                  </span>
                 )}
-                {view.rules.tiersPayout === 'income' && (t.incomeDelta ?? 0) !== 0 && (
-                  <div className={(t.incomeDelta ?? 0) > 0 ? 'concord' : 'betrayal'}>
+                {view.rules.tiersPayout !== 'multiplier' && (t.incomeDelta ?? 0) !== 0 && (
+                  <span className="paper-aside">
                     {(t.incomeDelta ?? 0) > 0 ? '+' : ''}
-                    {t.incomeDelta ?? 0} armies from the tiers
-                  </div>
+                    {t.incomeDelta ?? 0}{' '}
+                    {view.rules.tiersPayout === 'pooled' ? 'to the coalition' : 'armies'}
+                  </span>
                 )}
-                {view.rules.tiersPayout === 'pooled' && (t.incomeDelta ?? 0) !== 0 && (
-                  <div className={(t.incomeDelta ?? 0) > 0 ? 'concord' : 'betrayal'}>
-                    {(t.incomeDelta ?? 0) > 0 ? '+' : ''}
-                    {t.incomeDelta ?? 0} to the coalition
-                  </div>
-                )}
-              </li>
+              </p>
             ))}
-          </ul>
-        </div>
-      )}
-
-      {report.clashes.length > 0 && (
-        <ul className="report-list">
-          {report.clashes.map((c, i) => (
-            <li key={`c${i}`}>
-              Armies clashed between {tName(map, c.a)} and {tName(map, c.b)} — {seatName(c.winner)}{' '}
-              won the field
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {report.battles.length > 0 && (
-        <ul className="report-list">
-          {report.battles.map((b, i) => (
-            <li key={`b${i}`}>
-              <Dot slot={b.winner} /> {seatName(b.winner)} {b.captured ? 'took' : 'held'}{' '}
-              <strong>{tName(map, b.territory)}</strong>
-              {b.casualties > 0 ? ` (lost ${b.casualties})` : ''}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {(report.plunder ?? []).length > 0 && (
-        <ul className="report-list">
-          {(report.plunder ?? []).map((p) => (
-            <li key={`pl${p.slot}`}>
-              <Dot slot={p.slot} /> {seatName(p.slot)} plundered {p.captures}{' '}
-              {p.captures === 1 ? 'province' : 'provinces'} (+{p.income}{' '}
-              {p.income === 1 ? 'army' : 'armies'} next turn)
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {report.quietMoves > 0 && <p className="muted">{report.quietMoves} quiet moves elsewhere.</p>}
-
-      {report.world.length > 0 && (
-        <ul className="report-list">
-          {report.world.map((w, i) => {
-            switch (w.kind) {
-              case 'storm':
-                return (
-                  <li key={i} className="storm">
-                    The storm swallowed {w.territories.length} territories
-                  </li>
-                );
-              case 'storm_warning':
-                return (
-                  <li key={i} className="storm">
-                    Storm warning: {w.territories.map((t) => tName(map, t)).join(', ')} —{' '}
-                    <strong>this land burns when the orders you write now resolve</strong>, not next
-                    turn. Anything standing there is lost.
-                  </li>
-                );
-              case 'eliminated':
-                return (
-                  <li key={i}>
-                    <strong>{seatName(w.slot)} was eliminated</strong>
-                  </li>
-                );
-              case 'capital_fell':
-                return (
-                  <li key={i}>
-                    {seatName(w.slot)}&rsquo;s capital at {tName(map, w.from)} fell
-                    {w.to !== null ? `; relocated to ${tName(map, w.to)}` : ''}
-                  </li>
-                );
-              case 'routed':
-                return (
-                  <li key={i}>
-                    {seatName(w.slot)} routed at {tName(map, w.at)}, losing {w.lost}
-                  </li>
-                );
-              case 'global_event':
-              case 'event_announced':
-                return (
-                  <li key={i} className="event">
-                    {w.kind === 'global_event' ? 'In effect' : 'Announced for next turn'}:{' '}
-                    {describeEvent(w.id)}
-                  </li>
-                );
-              default:
-                return null;
-            }
-          })}
-        </ul>
-      )}
+          </section>
+        )}
+      </div>
 
       {report.result !== null && (
-        <div className="result-banner">
-          <h2>
-            {report.result.winners.map((w) => seatName(w)).join(' & ')} win
-            {report.result.winners.length === 1 ? 's' : ''}
-          </h2>
-          {report.result.detail !== undefined && <p>{report.result.detail}</p>}
-          <p className="muted">
-            Standings: {report.result.standings.map((s) => seatName(s)).join(' › ')}
-          </p>
-        </div>
+        <footer className="paper-result">
+          Final standings: {report.result.standings.map((s) => seatName(s)).join(' › ')}
+        </footer>
       )}
-    </section>
+    </article>
   );
 }
