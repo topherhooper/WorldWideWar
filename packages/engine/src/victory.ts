@@ -29,7 +29,7 @@
 import { MIN_CONCORDAT_PLAYERS, MIN_CONDOMINIUM_PLAYERS } from './constants.js';
 import { concordPair } from './contest/pact.js';
 import { suppliedCount, territoryCount } from './supply.js';
-import { survivingTerritories } from './storm.js';
+import { seatsHeld, seatsStanding } from './seats.js';
 import type {
   GameResult,
   GameState,
@@ -86,11 +86,12 @@ export function checkVictory(
     });
   }
 
-  const surviving = survivingTerritories(state);
+  // Counted in seats: on a made-up world that is one a territory, as it always was.
+  const surviving = seatsStanding(state, map);
 
   // Solo routes first, best margin winning if two land at once.
   const solo = [
-    ...dominationClaims(state, rules, alive, surviving),
+    ...dominationClaims(state, map, rules, alive, surviving),
     ...hegemonyClaims(state, map, rules, alive),
     ...decapitationClaims(state, map, rules, alive),
   ].sort((a, b) => b.margin - a.margin || a.winners[0] - b.winners[0]);
@@ -98,8 +99,8 @@ export function checkVictory(
   if (solo.length > 0) return finish(solo[0]);
 
   const shared = [
-    ...condominiumClaims(state, rules, alive, surviving),
-    ...concordatClaims(state, rules, alive, surviving),
+    ...condominiumClaims(state, map, rules, alive, surviving),
+    ...concordatClaims(state, map, rules, alive, surviving),
   ]
     // A shared win must leave somebody out.
     .filter((claim) => claim.winners.length < alive.length)
@@ -121,7 +122,7 @@ export function checkVictory(
       state.playerCount >= MIN_CONDOMINIUM_PLAYERS &&
       concordPair(state, first, second, rules.condominiumStreak) &&
       surviving > 0 &&
-      (territoryCount(state, first) + territoryCount(state, second)) / surviving >= 0.6
+      (seatsHeld(state, map, first) + seatsHeld(state, map, second)) / surviving >= 0.6
     ) {
       return {
         kind: 'turn_cap',
@@ -200,6 +201,7 @@ function checkCoopVictory(
 
 function dominationClaims(
   state: GameState,
+  map: GeneratedMap,
   rules: RuleConfig,
   alive: readonly Slot[],
   surviving: number,
@@ -208,12 +210,15 @@ function dominationClaims(
   const out: Claim[] = [];
 
   for (const slot of alive) {
-    const share = territoryCount(state, slot) / surviving;
+    const share = seatsHeld(state, map, slot) / surviving;
     if (share >= rules.dominationShare) {
       out.push({
         kind: 'domination',
         winners: [slot],
-        detail: `holds ${Math.round(share * 100)}% of the surviving world`,
+        detail:
+          map.seats !== undefined
+            ? `a majority: ${Math.round(share * 100)}% of the seats`
+            : `holds ${Math.round(share * 100)}% of the surviving world`,
         margin: share - rules.dominationShare,
       });
     }
@@ -350,6 +355,7 @@ function decapitationClaims(
 
 function condominiumClaims(
   state: GameState,
+  map: GeneratedMap,
   rules: RuleConfig,
   alive: readonly Slot[],
   surviving: number,
@@ -363,12 +369,15 @@ function condominiumClaims(
       const b = alive[j];
       if (!concordPair(state, a, b, rules.condominiumStreak)) continue;
 
-      const share = (territoryCount(state, a) + territoryCount(state, b)) / surviving;
+      const share = (seatsHeld(state, map, a) + seatsHeld(state, map, b)) / surviving;
       if (share >= rules.condominiumShare) {
         out.push({
           kind: 'condominium',
           winners: [a, b],
-          detail: `an unbroken alliance holding ${Math.round(share * 100)}% between them`,
+          detail:
+            map.seats !== undefined
+              ? `a coalition government with ${Math.round(share * 100)}% of the seats between them`
+              : `an unbroken alliance holding ${Math.round(share * 100)}% between them`,
           margin: share - rules.condominiumShare,
         });
       }
@@ -390,6 +399,7 @@ function condominiumClaims(
  */
 function concordatClaims(
   state: GameState,
+  map: GeneratedMap,
   rules: RuleConfig,
   alive: readonly Slot[],
   surviving: number,
@@ -417,7 +427,7 @@ function concordatClaims(
 
         if (!pairs.every(([a, b]) => recent(a, b) && clean(a, b))) continue;
 
-        const share = trio.reduce((sum, slot) => sum + territoryCount(state, slot), 0) / surviving;
+        const share = trio.reduce((sum, slot) => sum + seatsHeld(state, map, slot), 0) / surviving;
         if (share >= rules.concordatShare) {
           out.push({
             kind: 'concordat',
@@ -514,6 +524,10 @@ export function rankPlayers(state: GameState, map: GeneratedMap): Slot[] {
       if (ta !== tb) return tb - ta;
       return a - b;
     }
+
+    // Seats first, where the map has them; then land, as before.
+    const seats = seatsHeld(state, map, b) - seatsHeld(state, map, a);
+    if (seats !== 0) return seats;
 
     const territories = territoryCount(state, b) - territoryCount(state, a);
     if (territories !== 0) return territories;

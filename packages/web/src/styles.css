@@ -563,6 +563,59 @@
   padding: 1rem;
 }
 
+/* ── the house: seats held, as a parliament from above ── */
+.house {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 1fr;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.4rem 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.house svg {
+  width: 100%;
+  display: block;
+}
+.house-blocks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+  font-size: 0.9rem;
+}
+.house-blocks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--panel-2);
+}
+.house-blocks li.is-pact {
+  background: none;
+  outline: 2px dashed var(--line);
+  outline-offset: -2px;
+}
+.house-blocks li.is-governing {
+  background: #ffcf5c;
+}
+@media (max-width: 30rem) {
+  .house {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .house svg {
+    max-width: 14rem;
+  }
+  .house-blocks {
+    justify-content: center;
+  }
+}
+
 /* ── last turn, as a newspaper's front page ── */
 .paper-wrap {
   grid-column: 1 / -1;

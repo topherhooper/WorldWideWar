@@ -82,6 +82,13 @@ export interface GeneratedMap {
   /** Which real map this is (maps/real.ts). Absent on a made-up world. */
   mapId?: string;
   /**
+   * How many seats each territory sends to the map's parliament, by territory id: electoral
+   * votes on the United States, seats by population elsewhere. On a map that has them, winning
+   * is counted in seats and not in territories (victory.ts). Absent on a made-up world and on
+   * older maps, where every territory counts the same.
+   */
+  seats?: number[];
+  /**
    * The cities on a real map, each in the territory it stands in. Holding one pays (see
    * income.ts) and its garrison is stronger. Absent on a made-up world and on older maps.
    */

@@ -1,4 +1,4 @@
-import { fullyHeldRegions, territoryCount } from '@www/engine';
+import { fullyHeldRegions, territoryCount, seatsHeld, seatsStanding } from '@www/engine';
 import type { GameState, GeneratedMap } from '@www/engine';
 import type { GameView } from '@www/server/api-types';
 
@@ -21,6 +21,11 @@ export function HowToWin({
   ).length;
 
   const dominationNeed = Math.ceil(rules.dominationShare * surviving);
+  // On a real map the count is of seats, not of territories.
+  const seated = map.seats !== undefined;
+  const house = seated ? seatsStanding(state, map) : surviving;
+  const majority = Math.ceil(rules.dominationShare * house);
+  const mySeats = view.mySlot !== null ? seatsHeld(state, map, view.mySlot) : null;
   const hegemonyNeed = Math.max(
     rules.hegemonyMinimum,
     Math.ceil(regionsAlive * rules.hegemonyShare),
@@ -116,8 +121,18 @@ export function HowToWin({
           <strong>Conquest</strong> — be the last power standing.
         </li>
         <li>
-          <strong>Domination</strong> — hold {dominationNeed} of the {surviving} surviving
-          territories{mine !== null ? ` (you hold ${mine})` : ''}.
+          {seated ? (
+            <>
+              <strong>A majority</strong> — hold {majority} of the {house} seats
+              {mySeats !== null ? ` (you hold ${mySeats})` : ''}. Seats go with the land: the big
+              places send more.
+            </>
+          ) : (
+            <>
+              <strong>Domination</strong> — hold {dominationNeed} of the {surviving} surviving
+              territories{mine !== null ? ` (you hold ${mine})` : ''}.
+            </>
+          )}
         </li>
         <li>
           <strong>Hegemony</strong> — fully own {hegemonyNeed} of the {regionsAlive} regions, held
@@ -131,9 +146,10 @@ export function HowToWin({
         </li>
         {view.contest === 'pact' && view.playerCount >= 3 && (
           <li>
-            <strong>Condominium</strong> — two powers in unbroken mutual concord for{' '}
-            {rules.condominiumStreak} turns, jointly holding{' '}
-            {Math.round(rules.condominiumShare * 100)}% of the surviving map, share the win.
+            <strong>{seated ? 'A coalition government' : 'Condominium'}</strong> — two powers in
+            unbroken mutual concord for {rules.condominiumStreak} turns, jointly holding{' '}
+            {Math.round(rules.condominiumShare * 100)}% of the {seated ? 'seats' : 'surviving map'},
+            share the win.
           </li>
         )}
         {view.contest === 'pact' && view.playerCount >= 4 && (

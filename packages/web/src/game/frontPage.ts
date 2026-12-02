@@ -133,8 +133,12 @@ export function frontPage(
         winners.length === 0
           ? 'Nobody is left to win'
           : winners.length === 1
-            ? `${seatName(winners[0] as number)} wins the war`
-            : `${list(winners.map((w) => seatName(w)))} share the victory`,
+            ? report.result.kind === 'domination' && map.seats !== undefined
+              ? `${seatName(winners[0] as number)} wins a majority`
+              : `${seatName(winners[0] as number)} wins the war`
+            : map.seats !== undefined
+              ? `${list(winners.map((w) => seatName(w)))} form a government`
+              : `${list(winners.map((w) => seatName(w)))} share the victory`,
       deck: report.result.detail ?? `It ended on turn ${report.turn}.`,
       lead: winners[0] ?? null,
     };
