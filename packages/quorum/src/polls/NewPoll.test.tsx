@@ -16,22 +16,17 @@ vi.mock('../api.js', () => ({
 
 const { NewPoll } = await import('./NewPoll.js');
 
-const dateIn = (days: number): string => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-const set = (label: RegExp | string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-
-function fillRow(n: number, days: number, start = '19:00', end = '23:00') {
-  set(`Date ${n}`, dateIn(days));
-  set(`Start ${n}`, start);
-  set(`End ${n}`, end);
-}
-
+const cells = () => [...document.querySelectorAll('.board-cell')] as HTMLElement[];
+const name = (value: string) =>
+  fireEvent.change(screen.getByPlaceholderText(/board games/i), { target: { value } });
 const submit = () => screen.getByRole('button', { name: 'Create poll' });
+type Sent = {
+  title: string;
+  candidates: { startsAt: string; endsAt: string }[];
+  deadlineAt: string | null;
+  addUids?: string[];
+};
+const sent = () => createPoll.mock.calls[0]?.[0] as Sent;
 
 describe('NewPoll', () => {
   beforeEach(() => {
@@ -48,82 +43,81 @@ describe('NewPoll', () => {
       </MemoryRouter>,
     );
 
-  it('blocks submit with only one time filled in', async () => {
+  it('is a board of the next seven days, morning, afternoon and evening, with nothing typed', () => {
     renderForm();
-    fireEvent.change(screen.getByPlaceholderText(/board games/i), { target: { value: 'Games' } });
-    fillRow(1, 2);
-    await act(async () => submit().click());
-    expect(createPoll).not.toHaveBeenCalled();
-    expect(screen.getByText(/fill in a date/i)).toBeTruthy();
+    expect(cells()).toHaveLength(21);
+    expect(screen.queryByLabelText(/Date 1/)).toBeNull();
+    expect(screen.getByText('Nothing offered yet')).toBeTruthy();
   });
 
-  it('blocks submit with a time in the past', async () => {
+  it('blocks submit with only one time tapped', async () => {
     renderForm();
-    fireEvent.change(screen.getByPlaceholderText(/board games/i), { target: { value: 'Games' } });
-    fillRow(1, -1);
-    fillRow(2, 2);
+    name('Games');
+    fireEvent.click(cells()[0] as HTMLElement);
     await act(async () => submit().click());
     expect(createPoll).not.toHaveBeenCalled();
-    expect(screen.getByText(/in the future/i)).toBeTruthy();
+    expect(screen.getByText(/at least two times/i)).toBeTruthy();
   });
 
-  it('sends the poll with ISO instants, sorted, and nothing about people when none are picked', async () => {
+  it('sends the tapped times as ISO instants, sorted, and nothing about people when none are picked', async () => {
     renderForm();
-    fireEvent.change(screen.getByPlaceholderText(/board games/i), { target: { value: ' Games ' } });
-    fillRow(1, 3);
-    fillRow(2, 2);
+    name(' Games ');
+    // the last evening first, then the first morning
+    fireEvent.click(cells()[20] as HTMLElement);
+    fireEvent.click(cells()[0] as HTMLElement);
+    expect(screen.getByText('2 times offered')).toBeTruthy();
     await act(async () => submit().click());
     expect(createPoll).toHaveBeenCalledTimes(1);
-    const req = createPoll.mock.calls[0][0] as {
-      title: string;
-      candidates: { startsAt: string; endsAt: string }[];
-      deadlineAt: string | null;
-      addUids?: string[];
-    };
+    const req = sent();
     expect(req.title).toBe('Games');
     expect(req.candidates).toHaveLength(2);
-    expect(req.candidates[0].startsAt < req.candidates[1].startsAt).toBe(true);
-    expect(req.candidates[0].startsAt).toMatch(/Z$/);
+    const [first, last] = req.candidates as [Sent['candidates'][0], Sent['candidates'][0]];
+    expect(first.startsAt < last.startsAt).toBe(true);
+    expect(first.startsAt).toMatch(/Z$/);
+    // a morning is 9 to 12, an evening 6 to 10, both tomorrow or later
+    expect(new Date(first.startsAt).getHours()).toBe(9);
+    expect(Date.parse(first.endsAt) - Date.parse(first.startsAt)).toBe(3 * 3_600_000);
+    expect(new Date(last.startsAt).getHours()).toBe(18);
+    expect(Date.parse(first.startsAt)).toBeGreaterThan(Date.now());
     expect(req.deadlineAt).toBeNull();
     expect(req.addUids).toBeUndefined();
   });
 
-  it('treats an end before the start as the next day', async () => {
+  it('a row or a day fills in one tap, and clears on the next', async () => {
     renderForm();
-    fireEvent.change(screen.getByPlaceholderText(/board games/i), { target: { value: 'Late' } });
-    fillRow(1, 2, '21:00', '01:00');
-    fillRow(2, 3, '21:00', '01:00');
-    await act(async () => submit().click());
-    const { candidates } = createPoll.mock.calls[0][0] as {
-      candidates: { startsAt: string; endsAt: string }[];
-    };
-    for (const c of candidates) {
-      expect(new Date(c.endsAt).getTime() - new Date(c.startsAt).getTime()).toBe(4 * 3_600_000);
-    }
+    name('Games');
+    fireEvent.click(screen.getByRole('button', { name: /^Every evening/ }));
+    expect(screen.getByText('7 times offered')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /^All of / })[0] as HTMLElement);
+    // the first day's evening was already on: two more
+    expect(screen.getByText('9 times offered')).toBeTruthy();
+    // a full row clears: the first day keeps its morning and afternoon
+    fireEvent.click(screen.getByRole('button', { name: /^Every evening/ }));
+    expect(screen.getByText('2 times offered')).toBeTruthy();
   });
 
-  it('adds a row that copies the previous times, up to six, and removes one', () => {
+  it('keeps what was tapped when the week is turned', async () => {
     renderForm();
-    fillRow(2, 2, '18:30', '22:00');
-    fireEvent.click(screen.getByRole('button', { name: 'Add a time' }));
-    expect((screen.getByLabelText('Start 3') as HTMLInputElement).value).toBe('18:30');
-    expect((screen.getByLabelText('Date 3') as HTMLInputElement).value).toBe('');
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Add a time' }));
-    expect(screen.queryByRole('button', { name: 'Add a time' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove time 6' }));
-    expect(screen.getByRole('button', { name: 'Add a time' })).toBeTruthy();
+    name('Games');
+    fireEvent.click(cells()[2] as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Later week' }));
+    expect(cells().filter((c) => c.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+    fireEvent.click(cells()[2] as HTMLElement);
+    await act(async () => submit().click());
+    const [a, b] = sent().candidates as [Sent['candidates'][0], Sent['candidates'][0]];
+    expect(Date.parse(b.startsAt) - Date.parse(a.startsAt)).toBeGreaterThan(6 * 86_400_000);
   });
 
   it('offers people from past polls only when there are some, and sends the ticked ones', async () => {
     pastMembers.mockResolvedValue([{ uid: 'u-bob', name: 'Bob' }]);
     renderForm();
-    fireEvent.change(screen.getByPlaceholderText(/board games/i), { target: { value: 'Games' } });
-    fillRow(1, 2);
-    fillRow(2, 3);
+    name('Games');
+    fireEvent.click(cells()[0] as HTMLElement);
+    fireEvent.click(cells()[1] as HTMLElement);
     fireEvent.click(await screen.findByLabelText('Bob'));
     await act(async () => submit().click());
     await waitFor(() => expect(createPoll).toHaveBeenCalled());
-    expect((createPoll.mock.calls[0][0] as { addUids: string[] }).addUids).toEqual(['u-bob']);
+    expect(sent().addUids).toEqual(['u-bob']);
   });
 
   it('hides the people list when there is nobody to add', async () => {

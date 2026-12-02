@@ -17,7 +17,8 @@ import { polls, usersCol, type PollDoc, type PollMember } from './store.js';
 export const MAX_MEMBERS = 20;
 const MAX_TITLE = 80;
 const MIN_CANDIDATES = 2;
-const MAX_CANDIDATES = 6;
+// Two weeks of mornings, afternoons and evenings: what the board on the new-poll page offers.
+const MAX_CANDIDATES = 42;
 const MAX_SPAN_MS = 24 * 60 * 60 * 1000;
 const MAX_LISTED = 50;
 

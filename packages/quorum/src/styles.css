@@ -567,3 +567,196 @@ main > p > a {
   font-weight: 700;
   text-decoration: none;
 }
+
+/* ── the week board: the picture on Quorum's card on the front page ── */
+.board {
+  --board-ink: #c3a3e0;
+  --board-gold: #ffd77a;
+  margin-bottom: 1rem;
+  padding: 1rem 0.7rem 1.1rem;
+  border-radius: 20px;
+  background: #3a2350;
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.board-top {
+  margin-bottom: 0.75rem;
+}
+.board-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.board-grid {
+  display: grid;
+  grid-template-columns: 2.3rem repeat(var(--days), minmax(1.85rem, 1fr));
+  gap: 0.3rem;
+  align-items: stretch;
+}
+.board button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+.board button:focus-visible {
+  outline-color: var(--board-gold);
+}
+.board-day {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  padding-bottom: 0.15rem;
+  border-radius: 9px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--board-ink);
+}
+.board-day b {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.board button.board-day,
+.board button.board-band {
+  color: var(--board-ink);
+}
+.board button.board-day:hover,
+.board button.board-band:hover {
+  background: rgba(251, 251, 249, 0.12);
+}
+.board-band {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--board-ink);
+  text-align: center;
+  line-height: 1.1;
+}
+.board-cell,
+.board button.board-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 3.1rem;
+  padding: 0.3rem;
+  border-radius: 10px;
+  background: rgba(251, 251, 249, 0.12);
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.board button.board-cell:hover {
+  background: rgba(251, 251, 249, 0.24);
+}
+.board button.board-cell:active {
+  transform: scale(0.94);
+}
+/* One dot per friend who can make it, in their colour. */
+.board-cell i {
+  width: 0.72rem;
+  height: 0.72rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #3a2350;
+}
+/* Offered on the new-poll board, or tapped as "I can" on a poll. */
+.board-cell.is-offered,
+.board button.board-cell.is-offered,
+.board-cell.is-mine,
+.board button.board-cell.is-mine {
+  background: var(--board-ink);
+  color: #3a2350;
+}
+.board-tick {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+/* The time most can make wears a gold ring; the one everyone can make is lit. */
+.board-cell.is-best {
+  box-shadow: inset 0 0 0 2px var(--board-gold);
+}
+.board-cell.is-picked {
+  box-shadow: inset 0 0 0 3px #fff;
+}
+.board-cell.is-lit,
+.board button.board-cell.is-lit {
+  background: var(--board-gold);
+  box-shadow: 0 0 18px rgba(255, 215, 122, 0.55);
+}
+.board-cell.is-lit.is-picked {
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    0 0 18px rgba(255, 215, 122, 0.55);
+}
+.board-cell.is-lit i {
+  box-shadow: 0 0 0 2px var(--board-gold);
+}
+/* The people, overlapping as on the card. Someone who has not answered is a hollow ring. */
+.board-people {
+  list-style: none;
+  display: flex;
+  margin: 0;
+  padding: 0 0 0 0.4rem;
+}
+.board-people li {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-left: -0.4rem;
+  border-radius: 50%;
+  border: 3px solid #3a2350;
+  color: #3a2350;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.board-people li.is-waiting {
+  background: transparent !important;
+  border: 2px dashed var(--board-ink);
+  color: var(--board-ink);
+}
+.board-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+.board .board-pager button {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: rgba(251, 251, 249, 0.14);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.board-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+.poll-shown h3 {
+  margin: 0;
+}
+.poll-shown .muted:last-child {
+  margin-bottom: 0;
+  font-size: 0.9rem;
+}
+.board-band small {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 400;
+  opacity: 0.8;
+}

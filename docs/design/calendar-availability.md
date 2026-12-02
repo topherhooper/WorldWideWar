@@ -39,6 +39,28 @@ The owner's verdict on the probe was a list of what the real screen must do, not
 defects in the read: it belongs in the new-poll flow, the raw JSON must go, the date and time
 fields must give way to the grid, and the grid must be editable after the calendar fills it.
 
+## The board (2026-12-01)
+
+The owner looked at the find-a-time pages after the first visual pass on Quorum and called them
+"pretty bad. Especially the grid view", pointing at the drawing on Quorum's card on the front
+page as the grid to steer towards: a dark week board, a rounded cell per slot, a coloured dot in
+it for each friend who is free, and the slot everyone can make lit gold. Both pages are now that
+board (`packages/quorum/src/polls/Board.tsx`).
+
+It was built on the poll shape #46 already had, a list of candidate spans answered Yes or No,
+and not on D2's window of hours. A slot on the new-poll board is a day and a time of day
+(morning 9 to 12, afternoon 1 to 5, evening 6 to 10); each tapped slot is sent as one candidate,
+and the server's limit went from 6 to 42. A member taps the slots they can make and anything
+left is a no. This was chosen because it needed one constant changed on the server and nothing
+migrated, and because the card draws three fat rows a day, not an hour-by-hour sheet. What it
+gives up against D2 is precision: nobody can say "after 8". Rejected for now: #50's hourly
+window, which draws 14 days by 5 hours of small cells, the look the owner turned down, and
+whose member half was never built.
+
+The calendar still belongs here (D1, D3): "Use my calendar" should clear the slots a busy
+event overlaps, on the new-poll board and when answering. The read from #49 is unchanged in
+`polls/CalendarProbe.tsx`.
+
 ## Still assumed
 
 - Grid cells are one hour, as Q16 chose; an hour counts as busy if any part of it is.

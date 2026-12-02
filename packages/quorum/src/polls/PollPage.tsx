@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { PollAnswer, PollView } from '@www/server/api-types';
+import type { PollView } from '@www/server/api-types';
 
 import { api, ApiError } from '../api.js';
 import { formatRemaining } from '@www/site/time';
 import { useNow } from '@www/site/time';
-import { DayLeaf, Person } from '../bits.js';
-import { formatHours, formatRange } from './times.js';
+import { Person } from '../bits.js';
+import { Board, colourOf, layout } from './Board.js';
+import { formatRange } from './times.js';
 
 const REFRESH_MS = 30_000;
 
@@ -18,9 +19,11 @@ export function PollPage({ initial }: { initial: PollView }) {
   const open = view.status === 'open';
   const isOrganizer = view.organizerUid === view.me;
 
-  // Editing starts on for someone who has not answered; a confirmed answer shows "You're in".
+  // Marking starts on for someone who has not answered. While it is on, a tap on the board
+  // says "I can"; once confirmed, a tap asks the board who can make that time.
   const [editing, setEditing] = useState(mine?.answeredAt === null && open);
-  const [draft, setDraft] = useState<Record<string, PollAnswer | undefined>>({});
+  const [draft, setDraft] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -37,20 +40,20 @@ export function PollPage({ initial }: { initial: PollView }) {
     return () => clearInterval(timer);
   }, [view.id]);
 
-  const allSet = view.candidates.every((c) => draft[c.id] !== undefined);
-
   const startEditing = () => {
-    setDraft({ ...(mine?.answers ?? {}) });
+    setDraft(
+      new Set(view.candidates.filter((c) => mine?.answers[c.id] === 'yes').map((c) => c.id)),
+    );
     setEditing(true);
   };
 
   const confirm = async () => {
-    if (!allSet) return;
     setBusy(true);
     setError(null);
     try {
+      // What was not tapped is a no: the board asks only for the times that work.
       const answers = Object.fromEntries(
-        view.candidates.map((c) => [c.id, draft[c.id] as PollAnswer]),
+        view.candidates.map((c) => [c.id, draft.has(c.id) ? ('yes' as const) : ('no' as const)]),
       );
       setView(await api.answerPoll(view.id, { answers }));
       setEditing(false);
@@ -94,16 +97,28 @@ export function PollPage({ initial }: { initial: PollView }) {
     }
   };
 
-  const nameOf = (uid: string): string => view.members.find((m) => m.uid === uid)?.name ?? '';
-  const answeredMembers = view.members.filter((m) => m.answeredAt !== null);
+  const colour = (uid: string) => colourOf(view.members.findIndex((m) => m.uid === uid));
+  const answered = view.members.filter((m) => m.answeredAt !== null);
   const waiting = view.members.filter((m) => m.answeredAt === null);
-  const yesTo = (id: string) => answeredMembers.filter((m) => m.answers[id] === 'yes');
+  // Who can make a time. While marking, your own taps count in place of your saved answer.
+  const yesTo = (id: string) =>
+    view.members.filter((m) =>
+      editing && m.uid === view.me ? draft.has(id) : m.answers[id] === 'yes',
+    );
+  const noTo = (id: string) => answered.filter((m) => m.answers[id] === 'no');
   // The time most people can make, the earlier one on a tie. Nothing until someone says yes.
   const best = view.candidates.reduce<string | null>((top, c) => {
     const n = yesTo(c.id).length;
     return n > 0 && (top === null || n > yesTo(top).length) ? c.id : top;
   }, null);
+  const everyone = (id: string) =>
+    view.members.length > 1 && yesTo(id).length === view.members.length;
   const myYes = view.candidates.filter((c) => mine?.answers[c.id] === 'yes').length;
+
+  const grid = layout(view.candidates);
+  // What the strip under the board is about: the tapped time, else the locked one, else the best.
+  const shownId = picked ?? view.lockedCandidateId ?? best;
+  const shown = view.candidates.find((c) => c.id === shownId) ?? null;
 
   return (
     <main>
@@ -127,34 +142,69 @@ export function PollPage({ initial }: { initial: PollView }) {
         {shareNote !== null && <span className="muted"> {shareNote}</span>}
       </section>
 
+      <Board
+        days={grid.days}
+        bands={grid.bands}
+        top={
+          <ul className="board-people" aria-label="Who is on this poll">
+            {view.members.map((m) => (
+              <li
+                key={m.uid}
+                className={m.answeredAt === null ? 'is-waiting' : ''}
+                style={{ background: colour(m.uid) }}
+                title={m.answeredAt === null ? `${m.name} has not answered` : m.name}
+              >
+                {m.name.trim().charAt(0).toUpperCase()}
+              </li>
+            ))}
+          </ul>
+        }
+        cell={(day, band) => {
+          const c = grid.at(day, band.key);
+          if (c === undefined) return null;
+          const yes = yesTo(c.id);
+          const locked = view.lockedCandidateId === c.id;
+          const state = [
+            locked || everyone(c.id) ? 'is-lit' : '',
+            open && best === c.id ? 'is-best' : '',
+            editing && draft.has(c.id) ? 'is-mine' : '',
+            !editing && shownId === c.id ? 'is-picked' : '',
+          ].join(' ');
+          const label = `${formatRange(c.startsAt, c.endsAt)}: ${yes.length} of ${view.members.length} can`;
+          return {
+            className: state,
+            label,
+            ...(editing ? { pressed: draft.has(c.id) } : {}),
+            onClick: editing
+              ? () =>
+                  setDraft((d) => {
+                    const next = new Set(d);
+                    if (next.has(c.id)) next.delete(c.id);
+                    else next.add(c.id);
+                    return next;
+                  })
+              : () => setPicked(c.id),
+            content: (
+              <>
+                {yes.map((m) => (
+                  <i key={m.uid} style={{ background: colour(m.uid) }} />
+                ))}
+              </>
+            ),
+          };
+        }}
+      />
+
       {open && (
         <section className="panel">
           <h3>Your answer</h3>
           {editing ? (
             <>
-              {view.candidates.map((c) => (
-                <div className="form-row poll-row" key={c.id}>
-                  <span className="poll-when">
-                    <DayLeaf iso={c.startsAt} />
-                    <span>{formatHours(c.startsAt, c.endsAt)}</span>
-                  </span>
-                  <span className="seg" role="group" aria-label={formatRange(c.startsAt, c.endsAt)}>
-                    {(['yes', 'no'] as const).map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={draft[c.id] === value}
-                        className={draft[c.id] === value ? `is-on is-${value}` : ''}
-                        onClick={() => setDraft((d) => ({ ...d, [c.id]: value }))}
-                      >
-                        {value === 'yes' ? 'Yes' : 'No'}
-                      </button>
-                    ))}
-                  </span>
-                </div>
-              ))}
-              <button className="primary" disabled={!allSet || busy} onClick={() => void confirm()}>
-                Confirm
+              <p className="muted">Tap every time you can make. Leave the rest.</p>
+              <button className="primary" disabled={busy} onClick={() => void confirm()}>
+                {draft.size === 0
+                  ? 'None of these work'
+                  : `I can make ${draft.size === 1 ? 'this one' : `these ${draft.size}`}`}
               </button>
             </>
           ) : (
@@ -170,76 +220,47 @@ export function PollPage({ initial }: { initial: PollView }) {
           {error !== null && <p className="error">{error}</p>}
         </section>
       )}
+      {!open && error !== null && <p className="error">{error}</p>}
 
-      <section className="panel">
-        <h3>Results</h3>
-        {view.candidates.map((c) => {
-          const yes = yesTo(c.id);
-          const no = answeredMembers.filter((m) => m.answers[c.id] === 'no');
-          const locked = view.lockedCandidateId === c.id;
-          const top = open && best === c.id;
-          return (
-            <div
-              className={`poll-result${locked ? ' is-locked' : ''}${top ? ' is-best' : ''}`}
-              key={c.id}
-            >
-              <DayLeaf iso={c.startsAt} />
-              <div className="poll-result-body">
-                <div className="form-row">
-                  <strong title={formatRange(c.startsAt, c.endsAt)}>
-                    {formatHours(c.startsAt, c.endsAt)}
-                  </strong>
-                  {locked && <span className="badge-due">Locked</span>}
-                  {top && (
-                    <span className="badge-best">
-                      {waiting.length > 0 ? 'Best so far' : 'Best'}
-                    </span>
-                  )}
-                </div>
-                <div
-                  className="tally"
-                  role="img"
-                  aria-label={`${yes.length} can, ${no.length} cannot, ${waiting.length} not answered`}
-                >
-                  {yes.map((m) => (
-                    <i key={m.uid} className="is-yes" />
-                  ))}
-                  {no.map((m) => (
-                    <i key={m.uid} className="is-no" />
-                  ))}
-                  {waiting.map((m) => (
-                    <i key={m.uid} />
-                  ))}
-                </div>
-                <p>
-                  <strong>{yes.length} yes</strong>
-                </p>
-                {yes.length > 0 && (
-                  <ul className="people">
-                    {yes.map((m) => (
-                      <li key={m.uid}>
-                        <Person name={nameOf(m.uid)} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {no.length > 0 && (
-                  <p className="muted">No: {no.map((m) => nameOf(m.uid)).join(', ')}</p>
-                )}
-                {open && isOrganizer && (
-                  <button
-                    type="button"
-                    className={top ? 'primary' : ''}
-                    onClick={() => void lock(c.id)}
-                  >
-                    Lock this time
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </section>
+      {shown !== null && !editing && view.status !== 'cancelled' && (
+        <section className="panel poll-shown">
+          <div className="form-row">
+            <h3>{formatRange(shown.startsAt, shown.endsAt)}</h3>
+            {view.lockedCandidateId === shown.id && <span className="badge-due">Locked</span>}
+            {open && best === shown.id && (
+              <span className="badge-best">
+                {everyone(shown.id) ? 'Everyone can' : waiting.length > 0 ? 'Best so far' : 'Best'}
+              </span>
+            )}
+          </div>
+          <p>
+            <strong>{yesTo(shown.id).length} yes</strong>
+          </p>
+          {yesTo(shown.id).length > 0 && (
+            <ul className="people">
+              {yesTo(shown.id).map((m) => (
+                <li key={m.uid}>
+                  <Person name={m.name} colour={colour(m.uid)} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {noTo(shown.id).length > 0 && (
+            <p className="muted">
+              No:{' '}
+              {noTo(shown.id)
+                .map((m) => m.name)
+                .join(', ')}
+            </p>
+          )}
+          {open && isOrganizer && (
+            <button type="button" className="primary" onClick={() => void lock(shown.id)}>
+              Lock this time
+            </button>
+          )}
+          {open && <p className="muted">Tap a time on the board to see who can make it.</p>}
+        </section>
+      )}
 
       {waiting.length > 0 && view.status !== 'cancelled' && (
         <section className="panel">
