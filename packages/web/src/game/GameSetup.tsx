@@ -154,7 +154,8 @@ export function GameSetup({ view, onChanged }: Props) {
         </p>
       )}
       <p className="muted">
-        Storm begins ~turn {view.rules.stormFirstWave} · standings decide at turn {view.turnCap}.
+        {view.map.catastrophe?.name ?? 'The storm'} begins ~turn {view.rules.stormFirstWave} ·
+        standings decide at turn {view.turnCap}.
       </p>
       {error !== null && <p className="error">{error}</p>}
     </div>

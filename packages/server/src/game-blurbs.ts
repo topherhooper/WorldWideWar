@@ -164,8 +164,8 @@ export function describeGame(ref: GameRef): InviteGameView {
     },
     steps: [
       preset?.coop === true
-        ? 'Everyone starts on one real map, on the same side, while a storm eats it from the edges.'
-        : 'Join, then pick where you start on the map. First come, first served.',
+        ? 'Everyone starts on one real map, on the same side, while a catastrophe out of history takes it piece by piece.'
+        : 'Join, then name up to three places you would like to start on the map.',
       'Each turn, whenever you have a couple of minutes, you place armies and give orders in secret.',
       preset === null || preset.contest === 'pact'
         ? 'You also secretly back one rival. Back each other and you both fight harder.'

@@ -67,6 +67,9 @@ export function HowToWin({
   if (rules.coop) {
     const alive = state.status.filter((s) => s === 'active').length;
     const wavesLeft = Math.max(0, map.collapseWaves.length - state.wavesCollapsed);
+    // On a real map what takes the land has a name.
+    const disaster = map.catastrophe?.name ?? 'The storm';
+    const theDisaster = disaster.replace(/^The /, 'the ');
     return (
       <details className="panel how-to-win">
         <summary>
@@ -75,7 +78,7 @@ export function HowToWin({
         <ul className="report-list">
           <li>
             <strong>You all win together, or you don&rsquo;t.</strong> There are no rivals here and
-            nothing to take from each other. The storm is the only opponent, and the score is how
+            nothing to take from each other. {disaster} is the only opponent, and the score is how
             many of you are still standing when it burns out — {alive} of {view.playerCount} so far.
           </li>
           <li>
@@ -83,7 +86,7 @@ export function HowToWin({
             is the whole job; there is no share of the map that closes the game out.
           </li>
           <li>
-            <strong>The storm</strong> —{' '}
+            <strong>{disaster}</strong> —{' '}
             {wavesLeft === 0
               ? 'has nothing left to take.'
               : `${wavesLeft} ${wavesLeft === 1 ? 'wave' : 'waves'} left to fall.`}{' '}
@@ -94,7 +97,7 @@ export function HowToWin({
           {rules.stormRaiders > 0 && (
             <li>
               <strong>Raiders</strong> — every wave drives {rules.stormRaiders} armies onto the
-              map&rsquo;s permanent core, the ground the storm never takes. They thicken neutral
+              map&rsquo;s permanent core, the ground {theDisaster} never takes. They thicken neutral
               garrisons and batter held provinces, but never take one outright and never cut a
               garrison below one. The safest land is where the fighting ends up.
             </li>
