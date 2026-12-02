@@ -3,7 +3,7 @@ import { MAX_START_CHOICES, REAL_MAPS, realMap } from '@www/engine';
 import type { GeneratedMap, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
-import { mapFrame, outlines } from './mapFrame.js';
+import { mapFrame, outlines, useOpenOn } from './mapFrame.js';
 
 const INK = '#2a1c3d';
 const ORDER = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
@@ -129,6 +129,8 @@ export function StartPicker({
       .filter((to) => !begins.has(to) && (map.territories[to]?.wave ?? -1) >= 0)
       .map((to) => ({ from, to })),
   );
+  // On a phone the map opens on where the catastrophe begins: the thing to plan around.
+  const box = useOpenOn(frame, map.territories[origins[0] ?? -1]?.centroid[0] ?? null);
   const toggle = (id: TerritoryId) => {
     if (busy || mySlot === null) return;
     if (choices.includes(id)) onChoose(choices.filter((c) => c !== id));
@@ -136,7 +138,7 @@ export function StartPicker({
   };
 
   return (
-    <div className={frame.scroll}>
+    <div className={frame.scroll} ref={box}>
       <svg className="map start-picker" viewBox={frame.viewBox} role="img" aria-label="Map">
         <defs>
           <marker
