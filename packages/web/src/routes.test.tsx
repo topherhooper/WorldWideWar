@@ -68,7 +68,7 @@ describe('routes', () => {
   });
 
   it('names the site in the top bar, links to the other sites, and hides the user bar signed out', async () => {
-    renderAt('/settings', SIGNED_IN);
+    renderAt('/', SIGNED_IN);
     // the site's name in the title spot, and again among the links between sites
     expect((await screen.findAllByRole('link', { name: 'Play' })).length).toBe(2);
     expect(screen.getByRole('link', { name: 'Quorum' }).getAttribute('href')).toBe(
@@ -89,11 +89,14 @@ describe('routes', () => {
     expect(screen.queryByRole('button', { name: /sign out/i })).toBeNull();
   });
 
-  it('has no Settings while alerts are off: no link, and the old address lands on the games', async () => {
-    renderAt('/settings', SIGNED_IN);
-    expect(await screen.findByRole('heading', { name: 'Start something' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
-    expect(screen.queryByText(/notif/i)).toBeNull();
+  it('keeps the game alerts on the account page, at /account and at the old /settings', async () => {
+    for (const path of ['/account', '/settings']) {
+      renderAt(path, SIGNED_IN);
+      expect(await screen.findByRole('heading', { name: 'Game alerts' })).toBeTruthy();
+      expect(screen.getByLabelText('What your friends see')).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+      cleanup();
+    }
   });
 
   it('forwards the old poll addresses to Quorum, signed in or not', async () => {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from './auth.js';
@@ -17,8 +17,9 @@ const initials = (name: string) =>
 /**
  * The account page, the same on every app: who you are signed in as, the name your friends
  * see, and the way out. It sits behind each app's sign-in wall, so there is always a user.
+ * `children` are an app's own settings (Play's game alerts) and sit above signing out.
  */
-export function AccountPage() {
+export function AccountPage({ children }: { children?: ReactNode }) {
   const { user, rename, signOut } = useAuth();
   const current = user?.displayName ?? '';
   const [name, setName] = useState(current);
@@ -81,6 +82,8 @@ export function AccountPage() {
           <p className="muted">Used from now on. Anything you already joined keeps the old name.</p>
         </form>
       </section>
+
+      {children}
 
       <section className="panel account-out">
         <p>Signing out here signs you out of every topherhooper.com site.</p>

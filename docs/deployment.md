@@ -577,6 +577,14 @@ and will not clobber it), `RESEND_API_KEY` and `UNSUBSCRIBE_SECRET` from Secret 
 Min 0 / max 1 instance — one instance is deliberate; Firestore transactions guard
 correctness anyway.
 
+**Game alerts are on again since 2026-12-02, for players who turn them on.** The paragraph
+below is how they stood while off, kept for the reasons. `cloudbuild.yaml` now sets
+`GAME_ALERTS=on`, `PUSH_TRANSPORT=fcm` and `ALERTS_DEFAULT=off`: the last makes every switch
+read off for a player who has never set one (`defaultPrefs` in `packages/server/src/notify.ts`),
+so nobody is mailed unasked. The switches are on the account page on Play (`/account`, and
+`/settings` for links in old mail). A player who changed any switch before the pause has all
+three stored, so the ones they left on are on again.
+
 **Game alerts are off; mail a person asked for is on.** The two were one switch until
 2026-12-01. `MAIL_FROM` is set, so the server has a real mailer, and the one thing that uses
 it today is the Quorum invite confirmation (`packages/server/src/invites.ts`). Turn,

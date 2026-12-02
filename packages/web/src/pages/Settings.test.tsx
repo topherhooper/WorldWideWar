@@ -90,7 +90,7 @@ describe('Settings', () => {
   describe('phone notifications', () => {
     it('says what the switches cover', async () => {
       render(<Settings />);
-      expect(await screen.findByText(/each switch covers email and phone/i)).toBeTruthy();
+      expect(await screen.findByText(/each one comes by email and phone/i)).toBeTruthy();
     });
 
     it.each([

@@ -22,6 +22,8 @@ const mailer =
 
 // Game alerts by mail are their own switch, off unless GAME_ALERTS=on. Topher found them
 // annoying (#51), but mail a person asked for, like an invite confirmation, should still send.
+// They are on again since 2026-12-02, for players who turn them on: see ALERTS_DEFAULT in
+// notify.ts.
 const alertMailer = process.env.GAME_ALERTS?.trim() === 'on' ? mailer : new LogMailer();
 
 // Locally and under the emulator there is no FCM, so the default is the log transport.

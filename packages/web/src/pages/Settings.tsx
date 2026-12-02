@@ -43,7 +43,7 @@ function PhoneNotifications() {
 
   return (
     <section className="panel">
-      <h2>Phone notifications</h2>
+      <h3>On this phone</h3>
       {status === null ? (
         <p className="muted">Loading…</p>
       ) : status === 'unsupported' ? (
@@ -72,6 +72,7 @@ function PhoneNotifications() {
   );
 }
 
+/** The game-alert switches, shown on the account page. */
 export function Settings() {
   const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -98,11 +99,10 @@ export function Settings() {
   };
 
   return (
-    <main>
-      <PhoneNotifications />
+    <>
       <section className="panel">
-        <h2>What to notify me about</h2>
-        <p className="muted">Each switch covers email and phone notifications.</p>
+        <h3>Game alerts</h3>
+        <p className="muted">Off unless you turn them on. Each one comes by email and phone.</p>
         {loadError ? (
           <p className="error">Could not load your notification settings. Try reloading.</p>
         ) : prefs === null ? (
@@ -131,6 +131,7 @@ export function Settings() {
           </>
         )}
       </section>
-    </main>
+      <PhoneNotifications />
+    </>
   );
 }
