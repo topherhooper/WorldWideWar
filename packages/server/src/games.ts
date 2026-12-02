@@ -499,8 +499,22 @@ export async function updateConfig(
     ) {
       throw new HttpError(400, 'unknown catastrophe');
     }
-    const turnMinutes = req.turnMinutes ?? game.turnMinutes;
-    const turnCap = req.turnCap ?? effectiveRules(game).turnCap;
+    // Which game this is. Classic preset ids equal the contest kinds, so a legacy lobby
+    // without a presetId still resolves to the preset matching its contest. A new mode
+    // brings its own pace unless the host names one in the same breath; the seats, the map
+    // and the picks are untouched, since every mode is played on the same board.
+    const currentPresetId = game.presetId ?? game.rules.contest ?? 'pact';
+    const presetId = typeof req.presetId === 'string' ? req.presetId : currentPresetId;
+    const preset = presetById(presetId);
+    if (preset === null) {
+      if (presetId !== currentPresetId) throw new HttpError(400, 'unknown preset');
+      throw new HttpError(500, 'game has no recognisable preset');
+    }
+    const modeChanged = presetId !== currentPresetId;
+    const turnMinutes =
+      req.turnMinutes ?? (modeChanged ? preset.defaultTurnMinutes : game.turnMinutes);
+    const turnCap =
+      req.turnCap ?? (modeChanged ? preset.defaultTurnCap : effectiveRules(game).turnCap);
     if (!Number.isInteger(playerCount) || playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
       throw new HttpError(
         400,
@@ -520,11 +534,6 @@ export async function updateConfig(
     if (!Number.isInteger(turnCap) || turnCap < MIN_TURN_CAP || turnCap > MAX_TURN_CAP) {
       throw new HttpError(400, `turnCap must be an integer in [${MIN_TURN_CAP}, ${MAX_TURN_CAP}]`);
     }
-
-    // Classic preset ids equal the contest kinds, so a legacy lobby without a
-    // presetId still resolves to the preset matching its contest.
-    const preset = presetById(game.presetId ?? game.rules.contest ?? 'pact');
-    if (preset === null) throw new HttpError(500, 'game has no recognisable preset');
 
     if (
       playerCount !== game.playerCount ||
@@ -546,7 +555,10 @@ export async function updateConfig(
         game.votes = Object.fromEntries(
           Object.entries(game.votes).map(([slot, vote]) => [
             slot,
-            vote.map === undefined ? {} : { map: vote.map },
+            {
+              ...(vote.mode === undefined ? {} : { mode: vote.mode }),
+              ...(vote.map === undefined ? {} : { map: vote.map }),
+            },
           ]),
         );
       }
@@ -561,6 +573,7 @@ export async function updateConfig(
       game.playerCount = playerCount;
     }
     game.turnMinutes = turnMinutes;
+    if (modeChanged) game.presetId = preset.id;
     game.rules = presetRules(preset, playerCount, turnCap);
 
     tx.set(games(db).doc(gameId), game);
@@ -623,12 +636,13 @@ export async function voteLobby(
     if (slot === null) throw new HttpError(403, 'not seated in this game');
 
     const known = {
+      mode: (id: string) => presetById(id) !== null,
       map: (id: string) => realMapInfo(id) !== null,
       catastrophe: (id: string) => catastrophesFor(mapId).some((c) => c.id === id),
       start: (id: string) => id === 'free' || scenariosFor(mapId).some((s) => s.id === id),
     };
     const vote = { ...(game.votes?.[String(slot)] ?? {}) };
-    for (const key of ['map', 'catastrophe', 'start'] as const) {
+    for (const key of ['mode', 'map', 'catastrophe', 'start'] as const) {
       const wanted = req?.[key];
       if (wanted === undefined) continue;
       if (wanted === null) delete vote[key];

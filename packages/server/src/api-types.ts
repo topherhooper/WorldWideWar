@@ -213,6 +213,12 @@ export interface CreateGameRequest {
 
 export interface UpdateConfigRequest {
   playerCount?: number;
+  /**
+   * Change which game this is: a preset id. The turn length and game length go to the new
+   * mode's own unless they are given in the same request. Everything else in the lobby (the
+   * seats, the map, the picks) stays.
+   */
+  presetId?: string;
   /** Change the real map. The table is resized to fit it if it has to be. */
   mapId?: string;
   /**
@@ -250,6 +256,8 @@ export interface GameHistoryView {
  * game is on now, and are forgotten when the host changes it.
  */
 export interface LobbyVote {
+  /** A preset id: which game this is (Alliances, Mind Readers, …). */
+  mode?: string;
   map?: string;
   catastrophe?: string;
   start?: string;
@@ -257,6 +265,7 @@ export interface LobbyVote {
 
 /** Cast, change or (with null) take back a vote. A field left out is left as it was. */
 export interface LobbyVoteRequest {
+  mode?: string | null;
   map?: string | null;
   catastrophe?: string | null;
   start?: string | null;

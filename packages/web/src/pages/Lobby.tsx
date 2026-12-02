@@ -14,6 +14,8 @@ import {
   StartPicker,
   type Ballot,
 } from '../game/StartPicker.js';
+import { HowToPlay } from '../game/HowToPlay.js';
+import { ModeChooser } from '../game/ModeChooser.js';
 import { playerColor } from '../format.js';
 
 const TIER_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -45,7 +47,7 @@ export function Lobby({ view, onChanged }: Props) {
   useMood('storm');
   // Everyone seated but the host votes on the map, the catastrophe and the start; the host's
   // tap is the decision.
-  const ballot = (key: 'map' | 'catastrophe' | 'start'): Ballot => {
+  const ballot = (key: 'mode' | 'map' | 'catastrophe' | 'start'): Ballot => {
     const votes: Record<string, number[]> = {};
     view.votes.forEach((vote, slot) => {
       const option = vote[key];
@@ -81,6 +83,14 @@ export function Lobby({ view, onChanged }: Props) {
       />
       {view.mapId !== null && (
         <>
+          <h3 className="setup-head tone-mode">The game</h3>
+          <ModeChooser
+            presetId={view.presetId ?? view.contest}
+            canChange={view.mySlot === 0}
+            busy={busy}
+            onChange={(presetId) => void run(() => api.updateConfig(view.id, { presetId }))}
+            ballot={ballot('mode')}
+          />
           <h3 className="setup-head tone-map">The map</h3>
           <MapChooser
             mapId={view.mapId}
@@ -138,6 +148,8 @@ export function Lobby({ view, onChanged }: Props) {
               onChoose={(territories) => void run(() => api.pickStart(view.id, territories))}
             />
           </div>
+          <h3 className="setup-head tone-how">How it works</h3>
+          <HowToPlay view={view} />
         </>
       )}
       <ul className="seat-list">
