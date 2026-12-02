@@ -72,7 +72,30 @@ function WarGame({
   // '' while the player has the field cleared mid-edit; treated as 1 on use.
   const [moveCount, setMoveCount] = useState<number | ''>(1);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [showReport, setShowReport] = useState(false);
+  // The paper lands open the first time you see a turn's report, and stays folded after.
+  // Worked out from which turn was last read, not set by an effect, so a new turn's paper
+  // opens itself the moment it arrives.
+  const paperKey = `paper-read:${view.id}`;
+  const paperTurn = view.latestReport?.turn ?? null;
+  const [readTurn, setReadTurn] = useState<number | null>(() => {
+    try {
+      const stored = localStorage.getItem(paperKey);
+      return stored === null ? null : Number(stored);
+    } catch {
+      return null;
+    }
+  });
+  const [reopened, setReopened] = useState(false);
+  const showReport = paperTurn !== null && (readTurn !== paperTurn || reopened);
+  const foldPaper = () => {
+    setReadTurn(paperTurn);
+    setReopened(false);
+    try {
+      if (paperTurn !== null) localStorage.setItem(paperKey, String(paperTurn));
+    } catch {
+      // Storage blocked: the paper just opens again next time.
+    }
+  };
   const draftTurn = useRef<number | null>(null);
   const dirty = useRef(false);
 
@@ -88,7 +111,7 @@ function WarGame({
     setDraft(base);
     setSelected(null);
     setWarnings([]);
-    setShowReport(false);
+    setReopened(false);
   }, [view]);
 
   // Debounced autosave of dirty drafts while unlocked.
@@ -161,6 +184,14 @@ function WarGame({
 
   return (
     <main className="game-layout">
+      {showReport && !finished && view.latestReport !== null && (
+        <div className="paper-wrap">
+          <ReportView view={view} map={view.map} report={view.latestReport} />
+          <button type="button" className="paper-fold" onClick={foldPaper}>
+            Fold it away
+          </button>
+        </div>
+      )}
       <div className="map-wrap">
         <GameHud view={view} state={state} />
         <ForecastBox state={state} map={view.map} rules={view.rules} />
@@ -256,10 +287,9 @@ function WarGame({
             )}
             {view.latestReport !== null && (
               <div className="panel">
-                <button onClick={() => setShowReport(!showReport)}>
-                  {showReport ? 'Hide' : 'Show'} last turn&rsquo;s report
+                <button onClick={() => (showReport ? foldPaper() : setReopened(true))}>
+                  {showReport ? 'Fold the paper' : 'Read the paper'}
                 </button>
-                {showReport && <ReportView view={view} map={view.map} report={view.latestReport} />}
               </div>
             )}
             {mySlot === 0 && (
