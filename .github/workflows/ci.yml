@@ -80,26 +80,43 @@ jobs:
       - name: Format and typecheck
         run: bash scripts/together.sh "pnpm format:check" "pnpm typecheck"
 
-      # firebase-tools 15 requires Java 21+; the runner's default is 17.
-      - uses: actions/setup-java@v4
-        if: needs.changes.outputs.serverTest != 'false'
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      # The unit tests, and the integration tests against the Firestore + Auth emulators,
-      # beside the linter. The server suites are serialized among themselves (they share one
-      # emulator and each wipes it between tests); the plain `pnpm test` skips them, so the
-      # two runs do not meet.
-      - name: Lint, test and server integration tests
+      # The linter beside the unit tests. The server's integration tests have a job of
+      # their own below: beside these they took 59s instead of 37s, starved of cores.
+      - name: Lint and test
         env:
           RUN_TEST: ${{ needs.changes.outputs.test }}
-          RUN_SERVER: ${{ needs.changes.outputs.serverTest }}
         run: |
           cmds=("pnpm lint")
           if [ "$RUN_TEST" != "false" ]; then cmds+=("pnpm test"); fi
-          if [ "$RUN_SERVER" != "false" ]; then cmds+=("pnpm test:server"); fi
           bash scripts/together.sh "${cmds[@]}"
+
+  # Integration tests against the Firestore + Auth emulators, on a runner of their own so
+  # they are not waiting behind the checks above. Serialized among themselves: the suites
+  # share one emulator and each wipes it between tests.
+  server:
+    name: Server integration tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.serverTest != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      # firebase-tools 15 requires Java 21+; the runner's default is 17.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: pnpm install --frozen-lockfile
+      # The server imports the engine through the workspace link, which resolves to its
+      # compiled dist; the check job gets that from typechecking, this one has to build.
+      - run: pnpm build
+      - run: pnpm test:server
 
   mapgen:
     name: Map generator sweep
@@ -157,10 +174,9 @@ jobs:
       # teeth. `pnpm sim` exits non-zero when a gate fails, so a tuning change
       # that quietly guts the pact cannot merge.
       #
-      # One process per table size, side by side: a game's seed is its size and its number
-      # (tools/simulate/src/main.ts), so these are the same 4,000 games the single run
-      # played, and each size is gated on its own as before.
+      # One worker per core. Nearly all the time is the twelve-player games, so running the
+      # table sizes side by side gained nothing (measured: 97s against 99s); splitting each
+      # size's games across the cores does. The report is identical with any number of
+      # workers: a game is a pure function of its seed (tools/simulate/src/main.ts).
       - name: Play 800 games per table size
-        run: |
-          sim="pnpm exec tsx tools/simulate/src/main.ts --games 800 --players"
-          bash scripts/together.sh "$sim 2" "$sim 4" "$sim 6" "$sim 8" "$sim 12"
+        run: pnpm exec tsx tools/simulate/src/main.ts --games 800 --players 2,4,6,8,12 --workers auto
