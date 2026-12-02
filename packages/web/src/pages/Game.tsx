@@ -5,6 +5,7 @@ import type { OrderSet, TerritoryId } from '@www/engine';
 import type { WarGameView } from '@www/server/api-types';
 
 import { GameHud } from '../game/GameHud.js';
+import { House } from '../game/House.js';
 import { HowCombatWorks } from '../game/HowCombatWorks.js';
 import { HowToWin } from '../game/HowToWin.js';
 import { MapView } from '../game/MapView.js';
@@ -201,6 +202,14 @@ function WarGame({
       )}
       <div className="map-wrap">
         <GameHud view={view} state={state} />
+        {view.map.seats !== undefined && (
+          <House
+            map={view.map}
+            state={state}
+            rules={view.rules}
+            names={view.seats.map((s) => s.name)}
+          />
+        )}
         <ForecastBox state={state} map={view.map} rules={view.rules} />
         <MapView
           map={view.map}

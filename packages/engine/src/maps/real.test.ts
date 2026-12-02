@@ -7,7 +7,9 @@ import { cityIncomeFor, computeIncome } from '../income.js';
 import { createInitialState } from '../setup.js';
 import { emptyOrders } from '../orders.js';
 import { resolveTurn } from '../resolve.js';
+import { seatsHeld, seatsStanding } from '../seats.js';
 import { playBotGame } from '../simulate.js';
+import { checkVictory, rankPlayers } from '../victory.js';
 import { assignStarts, draftOrder, pickProblem, REAL_MAPS, realMap, realMapInfo } from './real.js';
 
 const idOf = (map: ReturnType<typeof realMap>, name: string): number => {
@@ -159,6 +161,78 @@ describe('the real maps', () => {
       });
     });
   }
+});
+
+describe('seats', () => {
+  it('are the Electoral College on the United States, and at least one everywhere', () => {
+    const us = realMap('us', 2, 'seats');
+    const seat = (name: string) => us.seats?.[idOf(us, name)];
+    expect(us.seats).toHaveLength(48);
+    // The lower 48 hold 528 of the 538: all but Alaska, Hawaii and the District.
+    expect(us.seats?.reduce((sum, n) => sum + n, 0)).toBe(528);
+    expect(seat('California')).toBe(54);
+    expect(seat('Tennessee')).toBe(11);
+    expect(seat('Wyoming')).toBe(3);
+    for (const info of REAL_MAPS) {
+      const map = realMap(info.id, info.minPlayers, 'seats');
+      expect(map.seats).toHaveLength(info.territories);
+      expect(map.seats?.every((n) => Number.isInteger(n) && n >= 1)).toBe(true);
+      // Every name in the table is a place on the map: more than one place sends more than one.
+      expect(map.seats?.filter((n) => n > 1).length).toBeGreaterThan(10);
+    }
+    const tn = realMap('tennessee', 4, 'seats');
+    expect(tn.seats?.[idOf(tn, 'Shelby')]).toBeGreaterThan(tn.seats?.[idOf(tn, 'Davidson')] ?? 0);
+  });
+
+  it('are what a majority is counted in: the big states, not the most states', () => {
+    const map = realMap('us', 2, 'majority');
+    // The bar for a win varies with the table; pin it so the arithmetic below is the test.
+    const rules = { ...rulesFor(2), dominationShare: 0.55 };
+    const state = createInitialState(map, rules);
+    state.owner.fill(1);
+    state.armies.fill(1);
+    // Slot 0 holds eleven places, slot 1 thirty-seven; but the eleven are the big ones.
+    const big = [
+      'California',
+      'Texas',
+      'Florida',
+      'New York',
+      'Illinois',
+      'Pennsylvania',
+      'Ohio',
+      'Georgia',
+      'North Carolina',
+      'Michigan',
+      'New Jersey',
+    ];
+    for (const name of big) state.owner[idOf(map, name)] = 0;
+    state.capital = [idOf(map, 'California'), idOf(map, 'Wyoming')];
+    expect(seatsStanding(state, map)).toBe(528);
+    expect(seatsHeld(state, map, 0)).toBe(268);
+    expect(seatsHeld(state, map, 1)).toBe(260);
+    // Fewer than a quarter of the places, more than half of the seats: slot 0 ranks first.
+    expect(rankPlayers(state, map)[0]).toBe(0);
+    // Not yet the 55% a win takes; one more big state and it is.
+    expect(checkVictory(state, map, rules)).toBeNull();
+    state.owner[idOf(map, 'Virginia')] = 0;
+    state.owner[idOf(map, 'Washington')] = 0;
+    const won = checkVictory(state, map, rules);
+    expect(won?.kind).toBe('domination');
+    expect(won?.winners).toEqual([0]);
+    expect(won?.detail).toMatch(/a majority: 5\d% of the seats/);
+  });
+
+  it('count one a territory on a map with none, exactly as before', () => {
+    const map = realMap('us', 2, 'plain');
+    const { seats: _none, ...plain } = map;
+    const state = createInitialState(plain, rulesFor(2));
+    expect(seatsStanding(state, plain)).toBe(48);
+    expect(seatsHeld(state, plain, 0)).toBe(1 + (plain.starts[0]?.extra.length ?? 0));
+    // The sea takes a place and its seats with it.
+    const sunk = createInitialState(map, rulesFor(2));
+    sunk.collapsed[idOf(map, 'California')] = true;
+    expect(seatsStanding(sunk, map)).toBe(528 - 54);
+  });
 });
 
 describe('rivers and mountains', () => {

@@ -48,7 +48,7 @@ const battle = (
 });
 const page = (r: TurnReport) => frontPage(r, map, seat);
 /** The same map without its id: what a made-up world looks like to the paper. */
-const { mapId: _real, catastrophe: _disaster, ...madeUp } = map;
+const { mapId: _real, catastrophe: _disaster, seats: _seats, ...madeUp } = map;
 
 describe('the front page', () => {
   it('is named for the map', () => {
@@ -83,10 +83,11 @@ describe('the front page', () => {
       detail: 'Holds two thirds of the map',
     };
     const p = page(report({ result, pacts: [pact({ outcome: 'betrayal' })] }));
-    expect(p.headline).toBe('Carol wins the war');
+    // On a real map a win by share is a majority of seats, and a shared one is a government.
+    expect(p.headline).toBe('Carol wins a majority');
     expect(p.deck).toBe('Holds two thirds of the map');
     expect(page(report({ result: { ...result, winners: [0, 1] } })).headline).toBe(
-      'Alice and Bob share the victory',
+      'Alice and Bob form a government',
     );
   });
 
