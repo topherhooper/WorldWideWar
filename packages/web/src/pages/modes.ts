@@ -51,7 +51,7 @@ function warSteps(preset: GamePreset): string[] {
   const often = preset.defaultTurnMinutes === 1440 ? 'a day' : 'an hour';
   return [
     preset.coop === true
-      ? 'Everyone starts on one real map, on the same side: the United States, Europe or Tennessee. A storm eats the map from the edges and drives raiders ashore.'
+      ? 'Everyone starts on one real map, on the same side: the United States, Europe or Tennessee. A catastrophe from history swallows the map from where it really began, and drives raiders ahead of it.'
       : 'It is played on a real map: the United States, Europe or Tennessee. In the lobby everyone picks where they start.',
     `A turn lasts ${often}. Any time in it, you place armies and give orders in secret. It takes a couple of minutes.`,
     secretStep(preset),

@@ -104,7 +104,7 @@ export function ReportView({ view, map, report }: Props) {
       <div className="paper-columns">
         <Section title="Politics" lines={page.politics} />
         <Section title="The front" lines={page.front} />
-        <Section title="The weather" lines={page.weather} />
+        <Section title={map.catastrophe?.name ?? 'The weather'} lines={page.weather} />
         <Section title="Money" lines={page.money} />
         {events.length > 0 && (
           <section>

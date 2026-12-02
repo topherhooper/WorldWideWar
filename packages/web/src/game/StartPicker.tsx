@@ -6,6 +6,7 @@ import { playerColor } from '../format.js';
 import { mapFrame, outlines } from './mapFrame.js';
 
 const INK = '#2a1c3d';
+const ORDER = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
 
 const initials = (name: string) =>
   name
@@ -116,6 +117,7 @@ export function StartPicker({
             <g
               key={t.id}
               className={open || isMine ? 'is-open' : undefined}
+              data-wave={t.wave >= 0 ? t.wave : undefined}
               role={open || isMine ? 'button' : undefined}
               aria-label={
                 isMine
@@ -143,6 +145,7 @@ export function StartPicker({
               ))}
               <title>
                 {t.name} · {map.regions[t.regionId]?.name ?? ''}
+                {t.wave >= 0 ? ` · ${ORDER[t.wave] ?? 'later'} to go` : ' · never taken'}
                 {problem !== null ? ` · ${problem}` : ''}
               </title>
             </g>
@@ -178,21 +181,37 @@ export function StartPicker({
             );
           }
           if (frame.tiny.has(t.id)) return null;
+          // When the catastrophe reaches it: 1 is first. Ground it never reaches has no number.
+          const when = t.wave >= 0 ? t.wave + 1 : null;
           return (
-            <text
-              key={`n${t.id}`}
-              x={t.centroid[0]}
-              y={t.centroid[1]}
-              fontSize={nameFont}
-              fontWeight={600}
-              fill={INK}
-              fillOpacity={0.8}
-              textAnchor="middle"
-              dominantBaseline="central"
-              pointerEvents="none"
-            >
-              {t.name}
-            </text>
+            <g key={`n${t.id}`} pointerEvents="none">
+              {when !== null && (
+                <text
+                  x={t.centroid[0]}
+                  y={t.centroid[1] + nameFont * 1.25}
+                  fontSize={nameFont * 0.95}
+                  fontWeight={700}
+                  fill={when === 1 ? '#b3321c' : INK}
+                  fillOpacity={when === 1 ? 1 : 0.55}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {when === 1 ? '✹ 1' : when}
+                </text>
+              )}
+              <text
+                x={t.centroid[0]}
+                y={t.centroid[1]}
+                fontSize={nameFont}
+                fontWeight={600}
+                fill={INK}
+                fillOpacity={0.8}
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                {t.name}
+              </text>
+            </g>
           );
         })}
       </svg>

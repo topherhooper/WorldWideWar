@@ -11,8 +11,8 @@
  * The shapes come from public-domain boundary data, cut down and written into ./data by
  * scripts/realmaps.mjs. Everything a game needs beyond the shapes is worked out here,
  * from the graph alone, by the same rules the made-up maps use: region bonuses from size and
- * exposure, garrisons from how well connected a place is, and a storm that eats the map from
- * its edges toward its middle.
+ * exposure, and garrisons from how well connected a place is. What takes the land is not a
+ * nameless storm but a real catastrophe, spreading from where it really began.
  *
  * Like every map, the result is frozen into the game record when the game is made, and that
  * snapshot is what a game plays on. Changing the data later never changes a game in flight.
@@ -128,22 +128,169 @@ function graphCentre(adjacency: readonly number[][]): { centre: number; depth: n
 }
 
 /**
- * The storm burns the map inward from its edges. Territories are banded by how many steps
- * they are from the middle; the outermost band goes first. The middle and its neighbours
- * never collapse, so the endgame is fought over the same ground whoever is left.
+ * What can happen to each map. Every one is a real event, begins where it really began, and
+ * is old enough to be history: nothing here is in living memory. The line says what happened
+ * and no more; where a number or a date is given it is one the record agrees on.
+ *
+ * A game draws one when its map is made, so the lobby can show it before anyone picks a start.
  */
-function collapseWaves(depth: readonly number[]): TerritoryId[][] {
-  const deepest = Math.max(...depth);
-  const waves: TerritoryId[][] = [];
-  for (let d = deepest; d >= 2; d--) {
-    const band = depth.flatMap((steps, id) => (steps === d ? [id] : []));
-    if (band.length === 0) continue;
-    // More bands than waves: the innermost ones go together, last.
-    if (waves.length < MAX_WAVES) waves.push(band);
-    else (waves[MAX_WAVES - 1] as TerritoryId[]).push(...band);
+const CATASTROPHES: Record<
+  string,
+  { id: string; name: string; year: string; line: string; origins: string[] }[]
+> = {
+  us: [
+    {
+      id: 'dust-bowl',
+      name: 'The Dust Bowl',
+      year: '1935',
+      line: 'The topsoil of the southern plains got up and blew east.',
+      origins: ['Oklahoma', 'Kansas'],
+    },
+    {
+      id: 'mississippi-1927',
+      name: 'The Great Mississippi Flood',
+      year: '1927',
+      line: 'The river left its banks and did not go back for months.',
+      origins: ['Arkansas', 'Mississippi', 'Louisiana'],
+    },
+    {
+      id: 'san-francisco-1906',
+      name: 'The San Francisco Earthquake',
+      year: '1906',
+      line: 'The city shook before dawn in April, and then it burned.',
+      origins: ['California'],
+    },
+    {
+      id: 'new-madrid',
+      name: 'The New Madrid Earthquakes',
+      year: '1811–12',
+      line: 'Three great shocks in one winter; for a while the Mississippi ran backwards.',
+      origins: ['Missouri'],
+    },
+    {
+      id: 'galveston-1900',
+      name: 'The Galveston Hurricane',
+      year: '1900',
+      line: 'It came off the Gulf in September and took the island city with it.',
+      origins: ['Texas'],
+    },
+  ],
+  europe: [
+    {
+      id: 'black-death',
+      name: 'The Black Death',
+      year: '1347',
+      line: 'It came ashore in Sicily with the autumn ships and went north.',
+      origins: ['Italy'],
+    },
+    {
+      id: 'laki',
+      name: 'The Laki Eruption',
+      year: '1783',
+      line: 'A fissure opened in Iceland and its haze lay over Europe all summer.',
+      origins: ['Iceland'],
+    },
+    {
+      id: 'lisbon-1755',
+      name: 'The Lisbon Earthquake',
+      year: '1755',
+      line: 'On All Saints’ Day the ground shook, the sea came in, and the city burned.',
+      origins: ['Portugal'],
+    },
+    {
+      id: 'north-sea-1953',
+      name: 'The North Sea Flood',
+      year: '1953',
+      line: 'A storm tide came over the dykes in the night.',
+      origins: ['Netherlands'],
+    },
+  ],
+  tennessee: [
+    {
+      id: 'new-madrid',
+      name: 'The New Madrid Earthquakes',
+      year: '1811–12',
+      line: 'The ground dropped in the northwest corner and the river filled it: Reelfoot Lake.',
+      origins: ['Lake', 'Obion'],
+    },
+    {
+      id: 'yellow-fever-1878',
+      name: 'The Yellow Fever',
+      year: '1878',
+      line: 'It came up the river to Memphis in August, and the city emptied.',
+      origins: ['Shelby'],
+    },
+    {
+      id: 'flood-1867',
+      name: 'The Flood of 1867',
+      year: '1867',
+      line: 'The Tennessee rose in March and went through Chattanooga.',
+      origins: ['Hamilton'],
+    },
+  ],
+};
+
+/**
+ * A catastrophe spreads from where it began, a border at a time. Territories are banded by
+ * how many steps they are from its origin; the nearest band goes first. The ground farthest
+ * from it is never reached, and is always one piece, so the endgame has somewhere to happen.
+ */
+function spreadWaves(
+  adjacency: readonly number[][],
+  origins: readonly TerritoryId[],
+): TerritoryId[][] {
+  const count = adjacency.length;
+  const dist = new Array<number>(count).fill(-1);
+  const queue = [...origins];
+  for (const id of origins) dist[id] = 0;
+  for (let head = 0; head < queue.length; head++) {
+    const at = queue[head] as number;
+    for (const next of adjacency[at] ?? []) {
+      if (dist[next] === -1) {
+        dist[next] = (dist[at] as number) + 1;
+        queue.push(next);
+      }
+    }
   }
-  for (const wave of waves) wave.sort((a, b) => a - b);
-  return waves;
+  const farthest = Math.max(...dist);
+
+  // What it never reaches: the farthest ground, at least a tenth of the map and three places.
+  const need = Math.max(3, Math.ceil(count / 10));
+  let cutoff = farthest;
+  const beyond = () => dist.flatMap((d, id) => (d >= cutoff ? [id] : []));
+  while (beyond().length < need && cutoff > 1) cutoff--;
+  // In one piece: if the far ground is two coasts, the larger coast is what survives.
+  const far = new Set(beyond());
+  let safe: number[] = [];
+  const seen = new Set<number>();
+  for (const start of far) {
+    if (seen.has(start)) continue;
+    const piece = [start];
+    seen.add(start);
+    for (let head = 0; head < piece.length; head++) {
+      for (const next of adjacency[piece[head] as number] ?? []) {
+        if (far.has(next) && !seen.has(next)) {
+          seen.add(next);
+          piece.push(next);
+        }
+      }
+    }
+    if (piece.length > safe.length) safe = piece;
+  }
+  const spared = new Set(safe);
+
+  const steps = [...new Set(dist.filter((_, id) => !spared.has(id)))].sort((a, b) => a - b);
+  const waveCount = Math.min(MAX_WAVES, steps.length);
+  const waves: TerritoryId[][] = Array.from({ length: waveCount }, () => []);
+  for (let id = 0; id < count; id++) {
+    if (spared.has(id)) continue;
+    // More distances than waves: neighbouring bands go together, nearest first.
+    const band = steps.indexOf(dist[id] as number);
+    (
+      waves[Math.min(waveCount - 1, Math.floor((band * waveCount) / steps.length))] as number[]
+    ).push(id);
+  }
+  return waves.filter((wave) => wave.length > 0);
 }
 
 /**
@@ -164,8 +311,16 @@ export function realMap(mapId: string, playerCount: number, seed: string): Gener
     kind: sea === 1 ? 'sea' : 'land',
   }));
   const adjacency = buildAdjacency(data.territories.length, edges);
-  const { depth } = graphCentre(adjacency);
-  const waves = collapseWaves(depth);
+  // Which catastrophe this game gets, by its seed: the lobby shows it before anyone picks.
+  const drawn = substream(seed, 'catastrophe').pick(CATASTROPHES[mapId] ?? []);
+  const idByName = new Map(data.territories.map((t, id) => [t.n, id]));
+  const origins = drawn.origins.map((name) => {
+    const id = idByName.get(name);
+    if (id === undefined)
+      throw new Error(`${drawn.name} begins in ${name}, which is not on the map`);
+    return id;
+  });
+  const waves = spreadWaves(adjacency, origins);
   const waveOf = new Array<number>(data.territories.length).fill(-1);
   waves.forEach((wave, index) => {
     for (const id of wave) waveOf[id] = index;
@@ -207,6 +362,7 @@ export function realMap(mapId: string, playerCount: number, seed: string): Gener
     adjacency,
     mapId,
     box: data.box,
+    catastrophe: { id: drawn.id, name: drawn.name, year: drawn.year, line: drawn.line, origins },
   };
   return assignStarts(map, [], seed);
 }

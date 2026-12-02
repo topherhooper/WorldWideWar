@@ -46,6 +46,19 @@ export interface StartingPosition {
   extra: TerritoryId[];
 }
 
+/** A historical disaster that swallows a real map from where it really began. */
+export interface Catastrophe {
+  id: string;
+  /** "The Dust Bowl" */
+  name: string;
+  /** "1935", or a span: "1811–12" */
+  year: string;
+  /** One sentence of what happened. */
+  line: string;
+  /** Where it began: the first land to go. */
+  origins: TerritoryId[];
+}
+
 export interface GeneratedMap {
   formatVersion: 1;
   seed: string;
@@ -63,6 +76,12 @@ export interface GeneratedMap {
   adjacency: TerritoryId[][];
   /** Which real map this is (maps/real.ts). Absent on a made-up world. */
   mapId?: string;
+  /**
+   * What takes the land on this map, and from where: a real catastrophe, drawn for the game
+   * when the map is made. Absent on a made-up world and on real maps made before 2026-12-02,
+   * where it is a nameless storm from the edges.
+   */
+  catastrophe?: Catastrophe;
   /**
    * The map's extent, [minX, minY, maxX, maxY], when it does not fill the round world: a
    * real map is as wide and as tall as the place is. Absent, the world is the circle.

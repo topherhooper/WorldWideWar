@@ -64,6 +64,20 @@ export function Lobby({ view, onChanged }: Props) {
             busy={busy}
             onChange={(mapId) => void run(() => api.updateConfig(view.id, { mapId }))}
           />
+          {view.map.catastrophe !== undefined && (
+            <aside className="catastrophe">
+              <span>{view.map.catastrophe.year}</span>
+              <strong>{view.map.catastrophe.name}</strong>
+              <p>{view.map.catastrophe.line}</p>
+              <p className="catastrophe-how">
+                It starts in{' '}
+                {view.map.catastrophe.origins
+                  .map((id) => view.map.territories[id]?.name ?? '')
+                  .join(', ')}{' '}
+                and spreads a border at a time. The numbers on the map are the order.
+              </p>
+            </aside>
+          )}
           <h3 className="start-title">
             {view.mySlot === null
               ? 'Where everyone starts'

@@ -36,11 +36,13 @@ export function ForecastBox({
     }
   }
 
+  // On a real map the thing taking the land has a name.
+  const what = map.catastrophe?.name ?? 'The storm';
   const storm = burningNow
-    ? `The storm takes the hatched land when this turn resolves — ${map.collapseWaves[wave].length} territories, and every army standing on them.`
+    ? `${what} takes the hatched land when this turn resolves — ${map.collapseWaves[wave].length} territories, and every army standing on them.`
     : nextWaveTurn !== null
-      ? `The storm is quiet this turn. Next wave lands on turn ${nextWaveTurn}${remaining > 1 ? `, ${remaining} still to come` : ''}.`
-      : 'The storm has finished. No more land will be taken.';
+      ? `${what} is quiet this turn. It spreads again on turn ${nextWaveTurn}${remaining > 1 ? `, ${remaining} more times in all` : ''}.`
+      : `${what} has run its course. No more land will be taken.`;
 
   const growth =
     rules.neutralGrowthInterval > 0 &&
