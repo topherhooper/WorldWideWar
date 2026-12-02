@@ -8,7 +8,13 @@ import type {
   TerritoryId,
   UnitOrder,
 } from '@www/engine';
-import { BASE_INCOME, TERRITORIES_PER_INCOME, regionBonusFor, suppliedCount } from '@www/engine';
+import {
+  BASE_INCOME,
+  TERRITORIES_PER_INCOME,
+  cityIncomeFor,
+  regionBonusFor,
+  suppliedCount,
+} from '@www/engine';
 
 import { formatRemaining, playerColor } from '../format.js';
 import { useNow } from '@www/site/time';
@@ -71,6 +77,8 @@ function incomeParts(
     push(Math.floor(state.turn / rules.warEconomyInterval), 'war economy');
   }
   push(regionBonusFor(state, map, slot), 'whole regions');
+  const cities = cityIncomeFor(state, map, slot);
+  push(cities, cities === 1 ? 'city' : 'cities');
 
   let capitals = 0;
   for (let other = 0; other < state.playerCount; other++) {

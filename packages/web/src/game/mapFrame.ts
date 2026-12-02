@@ -74,6 +74,13 @@ export function mapFrame(map: GeneratedMap): MapFrame {
   };
 }
 
+/**
+ * A city, drawn: a little skyline in gold, one unit tall, standing on the point it is given.
+ * Used on the board and on the lobby map, so a city looks the same wherever it is seen.
+ */
+export const CITY_MARK =
+  'M-0.9 0V-0.55H-0.5V-0.95H-0.1V-0.4H0.2V-1.25L0.45 -1.5L0.7 -1.25V-0.7H0.95V0z';
+
 /** A territory's outline and any other pieces of it, as SVG point lists. */
 export function outlines(t: {
   polygon: readonly [number, number][];

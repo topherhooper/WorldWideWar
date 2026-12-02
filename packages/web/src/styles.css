@@ -290,6 +290,14 @@
   font-weight: 600;
 }
 
+.map-city {
+  fill: #ffe9a3;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.75);
+  stroke-width: 4px;
+  font-weight: 700;
+}
+
 .map-region-label {
   fill: #ffe9a3;
   opacity: 0.9;

@@ -3,7 +3,7 @@ import { MAX_START_CHOICES, REAL_MAPS, realMap } from '@www/engine';
 import type { GeneratedMap, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
-import { mapFrame, outlines, useOpenOn } from './mapFrame.js';
+import { CITY_MARK, mapFrame, outlines, useOpenOn } from './mapFrame.js';
 
 const INK = '#2a1c3d';
 const ORDER = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
@@ -189,6 +189,25 @@ export function StartPicker({
             </g>
           );
         })}
+
+        {/* Cities, so a start can be chosen for one. */}
+        <g pointerEvents="none" aria-hidden="true">
+          {(map.cities ?? []).map((city) => {
+            const t = map.territories[city.territory];
+            if (t === undefined) return null;
+            return (
+              <path
+                key={`city${city.territory}`}
+                transform={`translate(${t.centroid[0]} ${t.centroid[1] - nameFont * 0.9}) scale(${frame.unit * 0.02})`}
+                d={CITY_MARK}
+                fill="#ffcf5c"
+                stroke={INK}
+                strokeWidth={0.16}
+                strokeLinejoin="round"
+              />
+            );
+          })}
+        </g>
 
         {/* The catastrophe, drawn: a stain in the order the land is lost, breathing outward. */}
         <g pointerEvents="none" aria-hidden="true">

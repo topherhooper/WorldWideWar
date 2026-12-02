@@ -3,7 +3,7 @@ import { HIDDEN_ARMIES, waveCollapsingOn } from '@www/engine';
 import type { GameState, GeneratedMap, RuleConfig, TerritoryId } from '@www/engine';
 
 import { playerColor } from '../format.js';
-import { mapFrame, outlines, useOpenOn } from './mapFrame.js';
+import { CITY_MARK, mapFrame, outlines, useOpenOn } from './mapFrame.js';
 
 interface Props {
   map: GeneratedMap;
@@ -352,6 +352,33 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
                 {capitals.has(t.id) ? '★' : ''}
                 {armies === HIDDEN_ARMIES ? '?' : armies}
                 {ports.has(t.id) ? '⚓' : ''}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Cities: a gold skyline and the city's name, under the armies. */}
+        {(map.cities ?? []).map((city) => {
+          const t = map.territories[city.territory];
+          if (t === undefined || state.collapsed[city.territory]) return null;
+          return (
+            <g key={`city${city.territory}`} pointerEvents="none">
+              <path
+                transform={`translate(${t.centroid[0]} ${t.centroid[1] + unit * 0.085}) scale(${unit * 0.022})`}
+                d={CITY_MARK}
+                fill="#ffcf5c"
+                stroke={INK}
+                strokeWidth={0.16}
+                strokeLinejoin="round"
+              />
+              <text
+                x={t.centroid[0]}
+                y={t.centroid[1] + unit * 0.108}
+                className="map-city"
+                fontSize={nameFont * 0.9}
+                textAnchor="middle"
+              >
+                {city.name}
               </text>
             </g>
           );
