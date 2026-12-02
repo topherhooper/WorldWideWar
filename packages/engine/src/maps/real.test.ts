@@ -27,9 +27,62 @@ const idOf = (map: ReturnType<typeof realMap>, name: string): number => {
   return found.id;
 };
 
+describe('the world', () => {
+  const world = realMap('world', 6, 'w');
+  const touches = (a: string, b: string) =>
+    (world.adjacency[idOf(world, a)] ?? []).includes(idOf(world, b));
+
+  it('joins small countries, and cuts Russia and Canada in pieces that meet', () => {
+    expect(world.territories).toHaveLength(88);
+    expect(touches('Russia', 'Siberia')).toBe(true);
+    expect(touches('Siberia', 'Russian Far East')).toBe(true);
+    // The pieces touch only the neighbours on their own stretch of the border.
+    expect(touches('Russia', 'Russian Far East')).toBe(false);
+    expect(touches('Russia', 'Scandinavia')).toBe(true);
+    expect(touches('Siberia', 'Scandinavia')).toBe(false);
+    expect(touches('Russian Far East', 'Korea')).toBe(true);
+    expect(touches('Russia', 'Korea')).toBe(false);
+    expect(touches('Western Canada', 'Eastern Canada')).toBe(true);
+    expect(touches('Alaska', 'Western Canada')).toBe(true);
+    expect(touches('Alaska', 'Eastern Canada')).toBe(false);
+    // A joined territory has its members' borders: France's and the Low Countries'.
+    for (const n of ['Iberia', 'Italy', 'Central Europe']) {
+      expect(touches('Western Europe', n)).toBe(true);
+    }
+    // French Guiana is drawn with the Guianas, not with France.
+    expect(touches('The Guianas', 'Brazil')).toBe(true);
+    expect(touches('Western Europe', 'Brazil')).toBe(false);
+  });
+
+  it('goes round: Alaska meets Russia across the strait, and every place can be reached', () => {
+    expect(touches('Alaska', 'Russian Far East')).toBe(true);
+    const seen = new Set([0]);
+    const queue = [0];
+    while (queue.length > 0) {
+      for (const next of world.adjacency[queue.pop() as number] ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    expect(seen.size).toBe(88);
+  });
+
+  it('plays at every table size, with or without its historical start', () => {
+    for (let players = 3; players <= 12; players++) {
+      expect(realMap('world', players, 'sizes').starts).toHaveLength(players);
+      const empire = realMap('world', players, 'sizes', '1900');
+      const powers = empire.scenario?.powers.map((p) => p.territory) ?? [];
+      for (const start of empire.starts) expect(powers).toContain(start.capital);
+    }
+    expect(() => realMap('world', 2, 's')).toThrow(/3 to 12 players/);
+  });
+});
+
 describe('the real maps', () => {
   it('are the United States, Europe and Tennessee, with the places you would expect', () => {
-    expect(REAL_MAPS.map((m) => m.id)).toEqual(['us', 'europe', 'tennessee']);
+    expect(REAL_MAPS.map((m) => m.id)).toEqual(['us', 'europe', 'tennessee', 'world']);
     expect(realMap('us', 4, 's').territories).toHaveLength(48);
     expect(realMap('tennessee', 4, 's').territories).toHaveLength(95);
     const us = realMap('us', 4, 's');

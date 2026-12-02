@@ -1,5 +1,6 @@
 /**
- * Real maps: the United States by state, Europe by country, Tennessee by county.
+ * Real maps: the United States by state, Europe by country, Tennessee by county, and the
+ * world, where small countries are joined and Russia and Canada are cut in pieces.
  *
  * The made-up worlds in mapgen/ are fair by construction: every seat's wedge is a rotation of
  * every other's. A real map cannot be. Texas is not Rhode Island, and no amount of care makes
@@ -31,6 +32,7 @@ import type {
 import europeJson from './atlas/europe.js';
 import tennesseeJson from './atlas/tennessee.js';
 import usJson from './atlas/us.js';
+import worldJson from './atlas/world.js';
 
 /** One map as scripts/realmaps.mjs writes it: short keys, flat coordinate lists. */
 interface RealMapData {
@@ -53,7 +55,7 @@ export interface RealMapInfo {
   territories: number;
 }
 
-const SOURCES: readonly string[] = [usJson, europeJson, tennesseeJson];
+const SOURCES: readonly string[] = [usJson, europeJson, tennesseeJson, worldJson];
 const parsed = new Map<string, RealMapData>();
 function dataFor(mapId: string): RealMapData | null {
   if (parsed.size === 0) {
@@ -69,16 +71,18 @@ function dataFor(mapId: string): RealMapData | null {
 export const DEFAULT_MAP_ID = 'us';
 
 /** Every real map, in the order the lobby offers them. */
-export const REAL_MAPS: readonly RealMapInfo[] = ['us', 'europe', 'tennessee'].map((id) => {
-  const data = dataFor(id) as RealMapData;
-  return {
-    id,
-    name: data.name,
-    minPlayers: data.players[0],
-    maxPlayers: data.players[1],
-    territories: data.territories.length,
-  };
-});
+export const REAL_MAPS: readonly RealMapInfo[] = ['us', 'europe', 'tennessee', 'world'].map(
+  (id) => {
+    const data = dataFor(id) as RealMapData;
+    return {
+      id,
+      name: data.name,
+      minPlayers: data.players[0],
+      maxPlayers: data.players[1],
+      territories: data.territories.length,
+    };
+  },
+);
 
 export const realMapInfo = (mapId: string): RealMapInfo | null =>
   REAL_MAPS.find((m) => m.id === mapId) ?? null;
@@ -211,6 +215,28 @@ const SCENARIOS: Record<
       ],
     },
   ],
+  world: [
+    {
+      id: '1900',
+      name: 'The Age of Empire',
+      year: '1900',
+      line: 'A dozen powers, and very little of the map left unclaimed.',
+      powers: [
+        ['Britain', 'British Isles'],
+        ['Russia', 'Russia'],
+        ['The United States', 'United States'],
+        ['Qing China', 'China'],
+        ['Germany', 'Central Europe'],
+        ['Japan', 'Japan'],
+        ['France', 'Western Europe'],
+        ['The Ottoman Empire', 'Turkey'],
+        ['Brazil', 'Brazil'],
+        ['Abyssinia', 'Horn of Africa'],
+        ['Persia', 'Iran'],
+        ['Italy', 'Italy'],
+      ],
+    },
+  ],
 };
 
 export interface ScenarioInfo {
@@ -239,6 +265,9 @@ export function scenariosFor(mapId: string): ScenarioInfo[] {
  * Europe and Tennessee are by population, about one seat to two million people in Europe and
  * one to seventy thousand in Tennessee, with every place sending at least one. The Europe and
  * Tennessee figures are round and from memory: right in their order, not to the last seat.
+ * The world goes by the square root of population (the Penrose rule, proposed for real
+ * assemblies of unequal states), so China and India are the great prizes without being the
+ * whole game. Those are from memory too.
  */
 const SEATS: Record<string, Record<string, number>> = {
   us: {
@@ -341,6 +370,76 @@ const SEATS: Record<string, Record<string, number>> = {
     Maury: 2,
     Putnam: 2,
   },
+  world: {
+    China: 15,
+    India: 15,
+    'United States': 7,
+    Indonesia: 7,
+    Pakistan: 6,
+    Nigeria: 6,
+    Brazil: 6,
+    Bangladesh: 5,
+    'Central Europe': 5,
+    'Horn of Africa': 5,
+    Mexico: 5,
+    Japan: 4,
+    Russia: 4,
+    'The Volta': 4,
+    Philippines: 4,
+    Indochina: 4,
+    Egypt: 4,
+    'DR Congo': 4,
+    Iran: 4,
+    Turkey: 4,
+    'Western Europe': 4,
+    Korea: 4,
+    Thailand: 3,
+    'British Isles': 3,
+    Italy: 3,
+    'The Great Lakes': 3,
+    Tanzania: 3,
+    'South Africa': 3,
+    Myanmar: 3,
+    Kenya: 3,
+    Colombia: 3,
+    Iberia: 3,
+    'The Balkans': 3,
+    'The Levant': 3,
+    Arabia: 3,
+    'Central America': 3,
+    Senegambia: 3,
+    Argentina: 3,
+    Algeria: 3,
+    Sudan: 3,
+    Iraq: 3,
+    Afghanistan: 3,
+    'Eastern Europe': 3,
+    Turkestan: 3,
+    'Zambia & Malawi': 3,
+    'The Caribbean': 3,
+    Morocco: 2,
+    'South Arabia': 2,
+    Peru: 2,
+    Malaysia: 2,
+    Angola: 2,
+    Mozambique: 2,
+    'Gulf of Guinea': 2,
+    'The Himalayas': 2,
+    Venezuela: 2,
+    Madagascar: 2,
+    Australia: 2,
+    Scandinavia: 2,
+    Niger: 2,
+    Mali: 2,
+    'Eastern Canada': 2,
+    Kazakhstan: 2,
+    Chile: 2,
+    Ecuador: 2,
+    Zimbabwe: 2,
+    Chad: 2,
+    Siberia: 2,
+    'The Caucasus': 2,
+  },
 };
 
 /**
@@ -387,6 +486,32 @@ const CITIES: Record<string, Record<string, string>> = {
     Washington: 'Johnson City',
     Sullivan: 'Kingsport',
     Putnam: 'Cookeville',
+  },
+  world: {
+    'United States': 'New York',
+    Mexico: 'Mexico City',
+    Brazil: 'São Paulo',
+    Argentina: 'Buenos Aires',
+    Peru: 'Lima',
+    'British Isles': 'London',
+    'Western Europe': 'Paris',
+    'Central Europe': 'Berlin',
+    Italy: 'Rome',
+    Russia: 'Moscow',
+    Turkey: 'Istanbul',
+    Egypt: 'Cairo',
+    Nigeria: 'Lagos',
+    'DR Congo': 'Kinshasa',
+    Kenya: 'Nairobi',
+    'South Africa': 'Johannesburg',
+    Arabia: 'Mecca',
+    Iran: 'Tehran',
+    India: 'Mumbai',
+    China: 'Shanghai',
+    Japan: 'Tokyo',
+    Thailand: 'Bangkok',
+    Indonesia: 'Jakarta',
+    Australia: 'Sydney',
   },
 };
 
@@ -458,6 +583,41 @@ const BARRIERS: Record<string, { river: [string, string][]; mountain: [string, s
       ['Decatur', 'Perry'],
     ],
     mountain: [],
+  },
+  world: {
+    river: [
+      ['United States', 'Mexico'], // the Rio Grande
+      ['Paraguay', 'Argentina'], // the Paraná
+      ['Uruguay', 'Argentina'], // the Uruguay
+      ['Mauritania', 'Senegambia'], // the Senegal
+      ['Gulf of Guinea', 'DR Congo'], // the Congo
+      ['Zambia & Malawi', 'Zimbabwe'], // the Zambezi
+      ['Zimbabwe', 'South Africa'], // the Limpopo
+      ['Namibia', 'South Africa'], // the Orange
+      ['Turkestan', 'Afghanistan'], // the Oxus
+      ['Thailand', 'Indochina'], // the Mekong
+      ['Russian Far East', 'China'], // the Amur
+      ['China', 'Korea'], // the Yalu
+    ],
+    mountain: [
+      ['Chile', 'Argentina'], // the Andes
+      ['Chile', 'Bolivia'],
+      ['Iberia', 'Western Europe'], // the Pyrenees
+      ['Italy', 'Western Europe'], // the Alps
+      ['Italy', 'Central Europe'],
+      ['Russia', 'The Caucasus'], // the Caucasus
+      ['Russia', 'Siberia'], // the Urals
+      ['Morocco', 'Algeria'], // the Atlas
+      ['Sudan', 'Horn of Africa'], // the Ethiopian highlands
+      ['Iraq', 'Iran'], // the Zagros
+      ['Afghanistan', 'Pakistan'], // the Hindu Kush
+      ['Kazakhstan', 'China'], // the Tian Shan
+      ['Turkestan', 'China'],
+      ['Pakistan', 'China'], // the Karakoram
+      ['India', 'China'], // the Himalayas
+      ['The Himalayas', 'China'],
+      ['India', 'Myanmar'], // the Patkai
+    ],
   },
 };
 
@@ -562,6 +722,57 @@ const CATASTROPHES: Record<
       origins: ['Hamilton'],
     },
   ],
+  world: [
+    {
+      id: 'krakatoa',
+      name: 'Krakatoa',
+      year: '1883',
+      line: 'The island blew itself apart, and sunsets were red around the world for a year.',
+      origins: ['Indonesia'],
+    },
+    {
+      id: 'justinian',
+      name: 'The Plague of Justinian',
+      year: '541',
+      line: 'It came up out of Egypt on the grain ships.',
+      origins: ['Egypt'],
+    },
+    {
+      id: 'lisbon-1755',
+      name: 'The Lisbon Earthquake',
+      year: '1755',
+      line: 'On All Saints’ Day the city shook, then flooded, then burned.',
+      origins: ['Iberia'],
+    },
+    {
+      id: 'laki',
+      name: 'The Laki Fires',
+      year: '1783',
+      line: 'The ground split open in Iceland and its haze lay over the north all summer.',
+      origins: ['Iceland'],
+    },
+    {
+      id: 'shaanxi-1556',
+      name: 'The Shaanxi Earthquake',
+      year: '1556',
+      line: 'It struck in the night, in a country of homes dug into the hills.',
+      origins: ['China'],
+    },
+    {
+      id: 'kanto-1923',
+      name: 'The Great Kantō Earthquake',
+      year: '1923',
+      line: 'It came at noon, with every stove in Tokyo lit for lunch.',
+      origins: ['Japan'],
+    },
+    {
+      id: 'cocoliztli',
+      name: 'The Great Pestilence',
+      year: '1545',
+      line: 'A fever with no name in Spanish went through the valley of Mexico.',
+      origins: ['Mexico'],
+    },
+  ],
 };
 
 /**
@@ -593,23 +804,33 @@ function spreadWaves(
   let cutoff = farthest;
   const beyond = () => dist.flatMap((d, id) => (d >= cutoff ? [id] : []));
   while (beyond().length < need && cutoff > 1) cutoff--;
-  // In one piece: if the far ground is two coasts, the larger coast is what survives.
-  const far = new Set(beyond());
-  let safe: number[] = [];
-  const seen = new Set<number>();
-  for (const start of far) {
-    if (seen.has(start)) continue;
-    const piece = [start];
-    seen.add(start);
-    for (let head = 0; head < piece.length; head++) {
-      for (const next of adjacency[piece[head] as number] ?? []) {
-        if (far.has(next) && !seen.has(next)) {
-          seen.add(next);
-          piece.push(next);
+  // In one piece: if the far ground is two coasts, the larger coast is what survives. On a
+  // map that goes round (the world), the far ground can be several small coasts, none of them
+  // big enough; then the catastrophe stops a step sooner, until one is.
+  const largestPiece = (): number[] => {
+    const far = new Set(beyond());
+    let best: number[] = [];
+    const seen = new Set<number>();
+    for (const start of far) {
+      if (seen.has(start)) continue;
+      const piece = [start];
+      seen.add(start);
+      for (let head = 0; head < piece.length; head++) {
+        for (const next of adjacency[piece[head] as number] ?? []) {
+          if (far.has(next) && !seen.has(next)) {
+            seen.add(next);
+            piece.push(next);
+          }
         }
       }
+      if (piece.length > best.length) best = piece;
     }
-    if (piece.length > safe.length) safe = piece;
+    return best;
+  };
+  let safe = largestPiece();
+  while (safe.length < need && cutoff > 1) {
+    cutoff--;
+    safe = largestPiece();
   }
   const spared = new Set(safe);
 

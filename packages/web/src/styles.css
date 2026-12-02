@@ -121,6 +121,16 @@
   }
 }
 
+/* The world has too many places for a page's width: always drawn big and dragged. */
+.map-dense .map {
+  width: 84rem;
+}
+@media (max-width: 40rem) {
+  .map-dense .map {
+    width: 68rem;
+  }
+}
+
 /* ── the lobby: which map, and where everyone starts ── */
 .map-chooser {
   display: grid;

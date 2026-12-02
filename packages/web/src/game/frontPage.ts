@@ -27,6 +27,7 @@ const PAPERS: Record<string, string> = {
   us: 'The National Dispatch',
   europe: 'The Continental Courier',
   tennessee: 'The Tennessee Banner',
+  world: 'The World Telegraph',
 };
 
 /** "A", "A and B", "A, B and C". */
