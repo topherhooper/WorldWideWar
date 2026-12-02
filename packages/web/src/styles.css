@@ -178,9 +178,77 @@
 .catastrophe p {
   margin: 0.2rem 0 0;
 }
-.catastrophe-how {
+/* The catastrophe on the lobby map: a stain that breathes outward, rings where it begins,
+   arrows into what goes next. */
+.spread-heat {
+  animation: spread-breathe 3.6s ease-in-out infinite;
+}
+@keyframes spread-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  18% {
+    opacity: 1;
+  }
+}
+.spread-ring {
+  fill: none;
+  stroke: #7a1a10;
+  stroke-width: 28;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spread-ring 1.8s ease-out infinite;
+}
+@keyframes spread-ring {
+  from {
+    scale: 0.3;
+    opacity: 0.9;
+  }
+  to {
+    scale: 2.4;
+    opacity: 0;
+  }
+}
+.spread-arrow {
+  fill: none;
+  animation: scene-march 0.9s linear infinite reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spread-heat,
+  .spread-ring,
+  .spread-arrow {
+    animation: none;
+  }
+}
+/* Who is served first when two want the same place. */
+.draft-order {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.2rem;
   font-size: 0.9rem;
-  opacity: 0.85;
+  font-weight: 700;
+}
+.draft-order li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--panel-2);
+}
+.draft-order li.is-me {
+  background: #ffcf5c;
+}
+.draft-order li + li::before {
+  content: '›';
+  margin: 0 0.35rem 0 -0.55rem;
+  translate: -0.45rem 0;
+  color: var(--muted);
 }
 .start-title {
   margin: 1rem 0 0.5rem;

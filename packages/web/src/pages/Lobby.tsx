@@ -69,30 +69,33 @@ export function Lobby({ view, onChanged }: Props) {
               <span>{view.map.catastrophe.year}</span>
               <strong>{view.map.catastrophe.name}</strong>
               <p>{view.map.catastrophe.line}</p>
-              <p className="catastrophe-how">
-                It starts in{' '}
-                {view.map.catastrophe.origins
-                  .map((id) => view.map.territories[id]?.name ?? '')
-                  .join(', ')}{' '}
-                and spreads a border at a time. The numbers on the map are the order.
-              </p>
             </aside>
           )}
           <h3 className="start-title">
             {view.mySlot === null
-              ? 'Where everyone starts'
-              : (view.picks[view.mySlot] ?? null) === null
-                ? 'Tap where you want to start'
-                : `You start in ${view.map.territories[view.picks[view.mySlot] as number]?.name ?? ''}`}
+              ? 'Where everyone wants to start'
+              : view.myChoices.length === 0
+                ? 'Where do you want to start?'
+                : `You want ${view.map.territories[view.myChoices[0] as number]?.name ?? ''}`}
           </h3>
+          {/* Who is served first if two want the same place: the seats, in a row. */}
+          <ol className="draft-order" aria-label="Who gets first pick if two want the same place">
+            {view.draftOrder.map((slot) => (
+              <li key={slot} className={slot === view.mySlot ? 'is-me' : undefined}>
+                <span className="seat-dot" style={{ background: playerColor(slot) }} />
+                {view.seats[slot]?.taken ? (view.seats[slot]?.name.split(/\s+/)[0] ?? '') : 'open'}
+              </li>
+            ))}
+          </ol>
           <div className="map-wrap">
             <StartPicker
               map={view.map}
               seats={view.seats.map((s) => (s.taken ? s.name : null))}
               picks={view.picks}
+              choices={view.myChoices}
               mySlot={view.mySlot}
               busy={busy}
-              onPick={(territory) => void run(() => api.pickStart(view.id, territory))}
+              onChoose={(territories) => void run(() => api.pickStart(view.id, territories))}
             />
           </div>
         </>

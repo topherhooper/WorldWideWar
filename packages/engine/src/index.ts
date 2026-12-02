@@ -20,11 +20,14 @@ export { WORLD_RADIUS } from './mapgen/points.js';
 export {
   assignStarts,
   DEFAULT_MAP_ID,
+  draftOrder,
+  MAX_START_CHOICES,
   pickProblem,
   REAL_MAPS,
   realMap,
   realMapInfo,
   type RealMapInfo,
+  type StartWish,
 } from './maps/real.js';
 export {
   makeLayout,

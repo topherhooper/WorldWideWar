@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bfsDistances, isConnected } from '../graph.js';
 import { validateStructure } from '../mapgen/validate.js';
 import { playBotGame } from '../simulate.js';
-import { assignStarts, pickProblem, REAL_MAPS, realMap, realMapInfo } from './real.js';
+import { assignStarts, draftOrder, pickProblem, REAL_MAPS, realMap, realMapInfo } from './real.js';
 
 const idOf = (map: ReturnType<typeof realMap>, name: string): number => {
   const found = map.territories.find((t) => t.name === name);
@@ -188,12 +188,41 @@ describe('picking where you start', () => {
     expect(pickProblem(map, [tn, null], 0, ky)).toBeNull();
   });
 
-  it('treats a pick that breaks the rules as no pick, so the game still starts', () => {
+  it('never refuses a wish outright: the game still starts, with four different capitals', () => {
     const drafted = assignStarts(map, [tn, ky, tn, 999], 'picks');
-    expect(drafted.starts[0]?.capital).toBe(tn);
-    const capitals = drafted.starts.map((s) => s.capital);
+    const capitals = drafted.starts.map((s2) => s2.capital);
     expect(new Set(capitals).size).toBe(4);
-    expect(capitals[1]).not.toBe(ky);
+    // Only one of the two who asked for Tennessee has it, and nobody is on a place that
+    // is not on the map.
+    expect(capitals.filter((c) => c === tn)).toHaveLength(1);
+    expect(capitals).not.toContain(999);
+  });
+
+  it('serves seats in the draft order, each its best place still allowed', () => {
+    const order = draftOrder(map);
+    expect([...order].sort()).toEqual([0, 1, 2, 3]);
+    expect(draftOrder(map)).toEqual(order);
+    const [first, second] = order as [number, number];
+    // Both want Tennessee most. Whoever is earlier gets it; the other gets their second.
+    const wishes: number[][] = [[], [], [], []];
+    wishes[first] = [tn, ca];
+    wishes[second] = [tn, ky, me];
+    const drafted = assignStarts(map, wishes, 'picks');
+    expect(drafted.starts[first]?.capital).toBe(tn);
+    // Kentucky is next door to Tennessee, so their second is out too: Maine it is.
+    expect(drafted.starts[second]?.capital).toBe(me);
+  });
+
+  it('places a seat whose whole list is gone, like one that never picked', () => {
+    const order = draftOrder(map);
+    const [first, second] = order as [number, number];
+    const wishes: number[][] = [[], [], [], []];
+    wishes[first] = [tn];
+    wishes[second] = [tn, ky];
+    const drafted = assignStarts(map, wishes, 'picks');
+    const placed = drafted.starts[second]?.capital as number;
+    expect([tn, ky]).not.toContain(placed);
+    expect(new Set(drafted.starts.map((s2) => s2.capital)).size).toBe(4);
   });
 
   it('is the same every time for the same seed', () => {

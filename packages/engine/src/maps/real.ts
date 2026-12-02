@@ -87,6 +87,22 @@ export const realMapInfo = (mapId: string): RealMapInfo | null =>
 const MAX_WAVES = 6;
 /** A capital starts with this many of its neighbours. */
 const START_EXTRAS = 2;
+/** How many places a player may name, best first. */
+export const MAX_START_CHOICES = 3;
+
+/** A seat's wishes for its start: one place, a ranked list, or nothing. */
+export type StartWish = TerritoryId | readonly TerritoryId[] | null | undefined;
+
+/**
+ * The order seats are served in when their wishes collide: drawn from the map's seed, so it
+ * is settled before anyone picks and the lobby can show it. Being quick to the lobby earns
+ * nothing; being early in this order does.
+ */
+export function draftOrder(map: GeneratedMap): number[] {
+  return substream(map.seed, 'draft-order').shuffle(
+    Array.from({ length: map.playerCount }, (_, slot) => slot),
+  );
+}
 
 const pairs = (flat: readonly number[]): [number, number][] => {
   const out: [number, number][] = [];
@@ -391,18 +407,19 @@ export function pickProblem(
 }
 
 /**
- * Gives every seat its start. A seat that picked gets its pick. A seat that did not (a bot, a
- * player who never chose) is placed as far from every capital already placed as the map
- * allows, ties broken by the game's seed so two games on one map do not open the same way.
- * Each capital then takes two of its neighbours, and everything unclaimed gets a garrison.
+ * Gives every seat its start. Seats are served in the draft order; each gets the first place
+ * on its list that is still allowed, which means not taken and not next door to a capital
+ * already given out. A seat with nothing left on its list, or no list (a bot, a player who
+ * never chose), is placed as far from every capital already placed as the map allows, ties
+ * broken by the game's seed so two games on one map do not open the same way. Each capital
+ * then takes two of its neighbours, and everything unclaimed gets a garrison.
  *
- * A pick that breaks the rules (off the map, taken twice, next door to an earlier one) is
- * treated as no pick rather than refused: by the time this runs the game is starting, and a
- * start somewhere is better than a game that cannot begin.
+ * Nothing here refuses a wish: by the time this runs the game is starting, and a start
+ * somewhere is better than a game that cannot begin.
  */
 export function assignStarts(
   map: GeneratedMap,
-  picks: readonly (TerritoryId | null | undefined)[],
+  picks: readonly StartWish[],
   seed: string,
 ): GeneratedMap {
   const { adjacency } = map;
@@ -410,10 +427,16 @@ export function assignStarts(
   const capitals: (TerritoryId | null)[] = new Array<TerritoryId | null>(map.playerCount).fill(
     null,
   );
-  for (let slot = 0; slot < map.playerCount; slot++) {
-    const pick = picks[slot];
-    if (pick === null || pick === undefined) continue;
-    if (pickProblem(map, capitals, slot, pick) === null) capitals[slot] = pick;
+  for (const slot of draftOrder(map)) {
+    const wish = picks[slot];
+    const wanted =
+      wish === null || wish === undefined ? [] : typeof wish === 'number' ? [wish] : wish;
+    for (const pick of wanted) {
+      if (pickProblem(map, capitals, slot, pick) === null) {
+        capitals[slot] = pick;
+        break;
+      }
+    }
   }
 
   const order = substream(seed, 'real-map-starts').shuffle(
