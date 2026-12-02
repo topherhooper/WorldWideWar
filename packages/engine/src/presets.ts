@@ -105,7 +105,7 @@ export const PRESETS: readonly GamePreset[] = [
     id: 'survival',
     name: 'Survive Together',
     tagline:
-      'Everyone on one side. Read each other well and hold the map until the storm is spent.',
+      'Everyone on one side. Read each other well and hold the map until the catastrophe is spent.',
     contest: 'tiers',
     tiersPayout: 'pooled',
     defaultTurnCap: 8,
