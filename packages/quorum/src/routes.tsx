@@ -2,6 +2,7 @@ import { Outlet, type RouteObject } from 'react-router';
 
 import { AccountPage } from '@www/site/account';
 import { RequireAuth } from '@www/site/auth';
+import { siteUrl } from '@www/site/sites';
 import { App } from './App.js';
 import { InvitePage } from './invites/InvitePage.js';
 import { NewInvite } from './invites/NewInvite.js';
@@ -38,7 +39,21 @@ export const routes: RouteObject[] = [
           { path: '/new', element: <NewPoll /> },
           { path: '/invite', element: <NewInvite /> },
           { path: '/calendar', element: <CalendarProbe /> },
-          { path: '/account', element: <AccountPage /> },
+          {
+            path: '/account',
+            element: (
+              <AccountPage>
+                {/* Quorum mails only what a guest asks for; the alerts are Play's. */}
+                <section className="panel">
+                  <h3>Game alerts</h3>
+                  <p>
+                    Turn, game-over and deadline alerts are for Play.{' '}
+                    <a href={`${siteUrl('play')}/account`}>Set them there</a>
+                  </p>
+                </section>
+              </AccountPage>
+            ),
+          },
         ],
       },
     ],

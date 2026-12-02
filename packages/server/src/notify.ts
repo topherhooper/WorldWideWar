@@ -8,12 +8,17 @@ import type { UnsubSigner } from './unsub.js';
 
 export type { NotifyKind, NotifyPrefs };
 
-/** Silence is consent: a user doc without prefs gets every notification. */
-export const DEFAULT_PREFS: NotifyPrefs = {
-  turnResolved: true,
-  gameOver: true,
-  reminder: true,
-};
+/**
+ * What someone who has never touched the switches gets. In code that is everything, which is
+ * what every test assumes. The live server runs with ALERTS_DEFAULT=off (cloudbuild.yaml):
+ * Topher found the alerts annoying, so they came back on 2026-12-02 as something a player
+ * turns on from the account page, not something that arrives unasked.
+ */
+export function defaultPrefs(setting: string | undefined): NotifyPrefs {
+  const on = setting?.trim() !== 'off';
+  return { turnResolved: on, gameOver: on, reminder: on };
+}
+export const DEFAULT_PREFS: NotifyPrefs = defaultPrefs(process.env.ALERTS_DEFAULT);
 
 export const NOTIFY_KINDS = Object.keys(DEFAULT_PREFS) as NotifyKind[];
 

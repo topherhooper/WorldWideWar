@@ -31,7 +31,7 @@ steps:
       - --tag=$_TAG
       # --update-env-vars merges from the latest revision, so this revision carries the
       # test BASE_URL. cloudbuild.yaml sets BASE_URL on every production deploy; keep it.
-      - --update-env-vars=PUSH_TRANSPORT=fcm,BASE_URL=$_BASE_URL
+      - --update-env-vars=PUSH_TRANSPORT=fcm,ALERTS_DEFAULT=off,BASE_URL=$_BASE_URL
       # The live revision scopes its sign-in cookie to all of topherhooper.com; a test
       # revision must not, or signing in on the test host would sign you in on the live site.
       - --remove-env-vars=SESSION_COOKIE_DOMAIN
@@ -42,8 +42,6 @@ steps:
     env:
       # Sign-in redirects only work when the auth domain is the page's own origin.
       - VITE_FIREBASE_AUTH_DOMAIN=$_AUTH_DOMAIN
-      # The test host still pushes, so it keeps the Settings page that production hides.
-      - VITE_ALERTS=on
     args:
       - -c
       - |
