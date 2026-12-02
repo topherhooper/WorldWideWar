@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 /**
  * The week board: the picture on Quorum's card on the front page, made real. Days run across,
- * times of day run down, and every slot is a rounded cell on a dark board. The new-poll page
+ * times of day run down, and every slot is a rounded cell on a paper panel (the card's dark purple read as a hole in a bright page). The new-poll page
  * uses it to pick what to offer; the poll page uses it to show a dot for each friend who is
  * free, with the slot everyone can make lit up.
  */
