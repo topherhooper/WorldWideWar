@@ -592,6 +592,14 @@
   text-transform: uppercase;
 }
 
+/* The place being looked at: who holds it and where it leads. */
+.look-note {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+}
+
 .map-key {
   margin: 0.5rem 0 0;
 }
