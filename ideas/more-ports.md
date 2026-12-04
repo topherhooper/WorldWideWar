@@ -21,11 +21,17 @@ catastrophes and flooding it one wave at a time.
 `['Portugal', 'France']` in `scripts/realmaps.mjs:698-708`, and it has been there since the
 real maps arrived in #75.
 
-**Today's map does not strand Portugal by flooding alone.** Portugal and Spain go under in
-the same wave in three of the four catastrophes (Black Death, Laki, Christmas Flood), and in
-Lisbon 1755 Portugal goes first. What does happen in those three is that France floods one
-wave earlier. That takes Portugal's only sea lane, and from then on Portugal's single option
-is Spain. If Spain is held by someone stronger, that is "zero options" in practice.
+**What Topher saw, and what the code says, disagree.** Asked, he was definite: "Spain and
+France flooded and left Portugal isolated." Built from today's code, that cannot happen:
+Portugal and Spain go under in the same wave in three of the four catastrophes (Black Death,
+Laki, Christmas Flood), and in Lisbon 1755 Portugal goes first. France floods one wave before
+them in those three. Nothing but the storm marks a place flooded (`storm.ts:56`), and the
+waves have been spread this way since #79. The report is what happened; the walk below is
+only what the current code would do. Until that game's own map and turns are read, the cause
+is not known, and the walk may be missing whatever produced it. The game keeps its own map
+(`mapJson`, `packages/server/src/store.ts:68`) and a record of what was flooded after every
+turn (`packages/server/src/resolve.ts:131-136`), so the answer is in the database. Reading
+it from this session was refused. See `idea/game-logs`.
 
 **Other places are stranded outright**, with every neighbour under water and land still
 standing elsewhere:
@@ -65,13 +71,11 @@ show when it is selected (`MapView.tsx:157-160`), so new lanes need no new drawi
 ## Assumed, not asked
 
 - **This was the Europe map.** The world map has no Portugal, only Iberia.
-- **"Isolated" meant the sea lane was gone and Spain was the only way out**, not that every
-  neighbour was under water, since the map as built cannot do the second to Portugal. If the
-  game was different from this, the game's id would settle it.
 - **The fix is for every stranded place, not Portugal alone.** The table shows Portugal is
   not the worst case.
-- **Games already in progress keep the map they started with.** Not checked: whether a
-  stored game holds its own copy of the edges or rebuilds them from the atlas.
+- **Games already in progress keep the map they started with.** Checked: a game stores its
+  whole map, lanes included, when it is made (`mapJson`, `store.ts:68`, read by `parseMap` at
+  `:257`). New lanes reach new games only.
 - **More lanes, not a new rule.** Letting armies leave a stranded place some other way
   would also fix it; that is a different idea.
 
@@ -79,4 +83,4 @@ show when it is selected (`MapView.tsx:157-160`), so new lanes need no new drawi
 
 A test floods every real map under every catastrophe, wave by wave, and lists each place
 left with no standing neighbour; then lanes are added until Europe's list is empty and
-Portugal keeps a second way out after France floods.
+Portugal has a second sea lane that does not end in France.
