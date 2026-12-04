@@ -619,8 +619,18 @@ const regionsOf = (table) => {
       players: [2, 8],
       projection: { parallels: [29.5, 45.5], centre: [-96, 37.5] },
       tolerance: 38,
-      // Maine borders one state; the coast road south gives it a second way out.
-      seaLanes: [['Maine', 'Massachusetts']],
+      // Maine borders one state; the coast road south gives it a second way out. The rest are
+      // for the places a catastrophe would otherwise cut off with land still standing: the
+      // Gulf and Atlantic coasting trade, the Great Lakes boats and the Pacific coast run.
+      seaLanes: [
+        ['Maine', 'Massachusetts'],
+        ['Florida', 'Louisiana'],
+        ['Florida', 'South Carolina'],
+        ['South Carolina', 'Virginia'],
+        ['Michigan', 'Illinois'],
+        ['Michigan', 'Minnesota'],
+        ['Washington', 'California'],
+      ],
       features: topo.objects.states.geometries
         .filter((g) => regions.has(g.properties.name))
         .map((g) => ({
@@ -705,6 +715,16 @@ const regionsOf = (table) => {
         ['Denmark', 'Norway'],
         ['Italy', 'Albania'],
         ['Portugal', 'France'],
+        // Added so a catastrophe cannot cut a coast off while land still stands: Portugal's
+        // one lane ended in France, which goes under before it does.
+        ['Portugal', 'United Kingdom'], // the Lisbon packet
+        ['Spain', 'United Kingdom'], // Santander to Plymouth
+        ['Spain', 'Italy'], // Barcelona to Genoa
+        ['Netherlands', 'United Kingdom'], // the Hook to Harwich
+        ['Finland', 'Estonia'], // Helsinki to Tallinn
+        ['Iceland', 'Ireland'],
+        ['Italy', 'Greece'], // Brindisi to Patras
+        ['Turkey', 'Ukraine'], // Istanbul to Odesa
       ],
       features,
     },
@@ -992,6 +1012,12 @@ const regionsOf = (table) => {
         ['New Zealand', 'Chile'],
         ['Madagascar', 'Mozambique'],
         ['Madagascar', 'Tanzania'],
+        // Added so a catastrophe cannot cut a coast off while land still stands.
+        ['Iberia', 'British Isles'],
+        ['Japan', 'China'],
+        ['Bangladesh', 'Malaysia'], // down the Bay of Bengal to the Straits
+        ['South Arabia', 'India'], // the monsoon run from Muscat
+        ['Greenland', 'British Isles'],
       ],
       features,
     },

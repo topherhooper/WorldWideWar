@@ -782,6 +782,7 @@ const CATASTROPHES: Record<
  * A catastrophe spreads from where it began, a border at a time. Territories are banded by
  * how many steps they are from its origin; the nearest band goes first. The ground farthest
  * from it is never reached, and is always one piece, so the endgame has somewhere to happen.
+ * No place outlasts all of its neighbours: see the end of the function.
  */
 function spreadWaves(
   adjacency: readonly number[][],
@@ -848,7 +849,23 @@ function spreadWaves(
       waves[Math.min(waveCount - 1, Math.floor((band * waveCount) / steps.length))] as number[]
     ).push(id);
   }
-  return waves.filter((wave) => wave.length > 0);
+  // Nobody is left standing alone. A place farther from the origin than every one of its
+  // neighbours would outlast them all, with armies on it and nowhere to send them, so it goes
+  // with the last of its neighbours instead.
+  const waveOf = new Array<number>(count).fill(Infinity);
+  waves.forEach((wave, index) => {
+    for (const id of wave) waveOf[id] = index;
+  });
+  for (let id = 0; id < count; id++) {
+    if (spared.has(id)) continue;
+    const last = Math.max(...(adjacency[id] ?? []).map((near) => waveOf[near] as number));
+    if (last >= (waveOf[id] as number)) continue;
+    const from = waves[waveOf[id] as number] as number[];
+    from.splice(from.indexOf(id), 1);
+    (waves[last] as number[]).push(id);
+    waveOf[id] = last;
+  }
+  return waves.filter((wave) => wave.length > 0).map((wave) => wave.sort((x, y) => x - y));
 }
 
 /**
