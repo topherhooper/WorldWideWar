@@ -28,14 +28,16 @@
     "format:check": "prettier --check .",
     "sim": "tsx tools/simulate/src/main.ts",
     "mapviz": "tsx tools/mapviz/src/main.ts",
-    "sacre": "tsx tools/sacre/src/main.ts"
+    "sacre": "tsx tools/sacre/src/main.ts",
+    "howto": "firebase emulators:exec --only firestore,auth --project demo-www \"node scripts/howto.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
-    "firebase-tools": "^15.26.0",
     "@types/node": "^22.20.0",
     "eslint": "^9.39.0",
     "fast-check": "^4.5.0",
+    "firebase-tools": "^15.26.0",
+    "playwright-core": "^1.65.2",
     "prettier": "^3.6.2",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",

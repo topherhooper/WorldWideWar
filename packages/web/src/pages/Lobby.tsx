@@ -15,6 +15,7 @@ import {
   type Ballot,
 } from '../game/StartPicker.js';
 import { HowToPlay } from '../game/HowToPlay.js';
+import { HowToVideo } from '../game/HowToVideo.js';
 import { ModeChooser } from '../game/ModeChooser.js';
 import { playerColor } from '../format.js';
 
@@ -149,6 +150,8 @@ export function Lobby({ view, onChanged }: Props) {
             />
           </div>
           <h3 className="setup-head tone-how">How it works</h3>
+          <p className="muted hint">One turn, filmed. It takes 80 seconds.</p>
+          <HowToVideo />
           <HowToPlay view={view} />
         </>
       )}

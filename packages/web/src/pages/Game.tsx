@@ -7,6 +7,7 @@ import type { WarGameView } from '@www/server/api-types';
 import { GameHud } from '../game/GameHud.js';
 import { House } from '../game/House.js';
 import { HowCombatWorks } from '../game/HowCombatWorks.js';
+import { HowToVideoPanel } from '../game/HowToVideo.js';
 import { HowToWin } from '../game/HowToWin.js';
 import { LookNote } from '../game/LookNote.js';
 import { mapClick } from '../game/mapClick.js';
@@ -240,6 +241,7 @@ function WarGame({
           taken by {view.map.catastrophe?.name.replace(/^The /, 'the ') ?? 'the storm'} when this
           turn resolves · water is land it has already taken.
         </p>
+        <HowToVideoPanel />
         <HowToWin view={view} state={state} map={view.map} />
         <HowCombatWorks
           contest={view.contest}
