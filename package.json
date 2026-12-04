@@ -28,7 +28,8 @@
     "format:check": "prettier --check .",
     "sim": "tsx tools/simulate/src/main.ts",
     "mapviz": "tsx tools/mapviz/src/main.ts",
-    "sacre": "tsx tools/sacre/src/main.ts"
+    "sacre": "tsx tools/sacre/src/main.ts",
+    "howto": "firebase emulators:exec --only firestore,auth --project demo-www \"node scripts/howto.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

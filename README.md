@@ -141,6 +141,7 @@ pnpm test
 | `pnpm format`    | Format with Prettier                                       |
 | `pnpm sim`       | Play seeded bot games and print balance and social metrics |
 | `pnpm mapviz`    | Render generated maps to SVG for inspection                |
+| `pnpm howto`     | Film the how-to-play video from a local game against bots  |
 
 ## License
 

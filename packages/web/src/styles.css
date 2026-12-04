@@ -362,6 +362,17 @@
 }
 /* How it works: the reading for the wait. A drawing, a name, a few sentences, each on its
    own card. */
+/* The filmed turn: a phone's shape, no wider than a phone. */
+.how-video {
+  display: block;
+  width: 100%;
+  max-width: 21rem;
+  aspect-ratio: 420 / 800;
+  margin: 0.5rem auto 1rem;
+  border-radius: 12px;
+  background: #2a1c3d;
+}
+
 .how-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
