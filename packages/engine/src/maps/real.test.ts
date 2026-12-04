@@ -214,9 +214,17 @@ describe('the real maps', () => {
           const steps = disaster.origins
             .map((origin) => bfsDistances(map.adjacency, origin))
             .reduce((near, d) => near.map((n2, id) => Math.min(n2, d[id] as number)));
+          // A dead end, farther out than all its neighbours, is the exception: it goes with the
+          // last of them, not after.
+          const deadEnd = (id: number) =>
+            (map.adjacency[id] ?? []).every(
+              (near) => (steps[near] as number) < (steps[id] as number),
+            );
           for (let w = 1; w < map.collapseWaves.length; w++) {
             const earlier = Math.max(
-              ...(map.collapseWaves[w - 1] as number[]).map((id) => steps[id] as number),
+              ...(map.collapseWaves[w - 1] as number[])
+                .filter((id) => !deadEnd(id))
+                .map((id) => steps[id] as number),
             );
             const later = Math.min(
               ...(map.collapseWaves[w] as number[]).map((id) => steps[id] as number),
@@ -234,6 +242,21 @@ describe('the real maps', () => {
         expect(names.size).toBeGreaterThan(1);
       });
 
+      it('never leaves a place standing with every neighbour under water', () => {
+        for (const disaster of catastrophesFor(info.id)) {
+          const map = realMap(info.id, info.minPlayers, 'stranded', null, disaster.id);
+          const gone = new Set<number>();
+          for (const wave of map.collapseWaves) {
+            for (const id of wave) gone.add(id);
+            const stranded = map.territories
+              .filter((t) => !gone.has(t.id))
+              .filter((t) => (map.adjacency[t.id] ?? []).every((near) => gone.has(near)))
+              .map((t) => `${t.name} in ${disaster.name}`);
+            expect(stranded).toEqual([]);
+          }
+        }
+      });
+
       it('draws the same catastrophe for the same seed', () => {
         expect(realMap(info.id, info.minPlayers, 'again').catastrophe).toEqual(
           realMap(info.id, info.minPlayers, 'again').catastrophe,
@@ -249,6 +272,32 @@ describe('the real maps', () => {
       });
     });
   }
+});
+
+describe('ports', () => {
+  const lanes = (mapId: string, place: string): string[] => {
+    const map = realMap(mapId, realMapInfo(mapId)?.minPlayers ?? 2, 'ports');
+    const at = map.territories.findIndex((t) => t.name === place);
+    return map.edges
+      .filter((e) => e.kind === 'sea' && (e.a === at || e.b === at))
+      .map((e) => map.territories[e.a === at ? e.b : e.a]?.name ?? '')
+      .sort();
+  };
+
+  it('give Portugal a way out by sea that does not end in France', () => {
+    expect(lanes('europe', 'Portugal')).toEqual(['France', 'United Kingdom']);
+    expect(lanes('europe', 'Spain')).toEqual(['Italy', 'United Kingdom']);
+  });
+
+  it('open the coasts that had one way out or none by sea', () => {
+    expect(lanes('europe', 'Netherlands')).toEqual(['United Kingdom']);
+    expect(lanes('europe', 'Finland')).toEqual(['Estonia']);
+    expect(lanes('us', 'Florida')).toEqual(['Louisiana', 'South Carolina']);
+    expect(lanes('us', 'Michigan')).toEqual(['Illinois', 'Minnesota']);
+    expect(lanes('us', 'Washington')).toEqual(['California']);
+    expect(lanes('world', 'Iberia')).toEqual(['British Isles', 'Morocco']);
+    expect(lanes('world', 'Japan')).toEqual(['China', 'Korea', 'Russian Far East']);
+  });
 });
 
 describe('historical starts', () => {
