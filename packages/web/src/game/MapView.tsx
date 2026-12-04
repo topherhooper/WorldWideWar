@@ -11,7 +11,10 @@ interface Props {
   state: GameState;
   rules: RuleConfig;
   mySlot: number | null;
+  /** The source of the move being written. */
   selected: TerritoryId | null;
+  /** A place being looked at for what it borders; lit the same way, and no order comes of it. */
+  looking: TerritoryId | null;
   mode: 'deploy' | 'move';
   onTerritoryClick: (id: TerritoryId) => void;
 }
@@ -135,7 +138,19 @@ function doomedNow(map: GeneratedMap, state: GameState, rules: RuleConfig): Set<
   return new Set(map.collapseWaves[wave].filter((id) => !state.collapsed[id]));
 }
 
-export function MapView({ map, state, rules, mySlot, selected, mode, onTerritoryClick }: Props) {
+export function MapView({
+  map,
+  state,
+  rules,
+  mySlot,
+  selected,
+  looking,
+  mode,
+  onTerritoryClick,
+}: Props) {
+  // Whichever place is picked, to move from or only to look at: its borders are what is lit.
+  const focus = selected ?? looking;
+  const focused = (mode === 'move' && selected !== null) || looking !== null;
   // A real map is not the round world these sizes were tuned for: see mapFrame.
   const frame = useMemo(() => mapFrame(map), [map]);
   const { unit, k, seam } = frame;
@@ -145,7 +160,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
   const armyFont = unit * 0.05;
   const nameFont = unit * 0.026;
   const regionFont = unit * 0.03;
-  const targets = selected === null ? new Set<number>() : new Set(map.adjacency[selected]);
+  const targets = focus === null ? new Set<number>() : new Set(map.adjacency[focus]);
   const capitals = new Set(state.capital.filter((c): c is TerritoryId => c !== null));
   const borders = useMemo(() => regionBorders(map), [map]);
   const walls = useMemo(() => impassableBorders(map), [map]);
@@ -154,12 +169,11 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
   const doomed = useMemo(() => doomedNow(map, state, rules), [map, state, rules]);
   const hatchStep = unit * 0.018;
   const ports = useMemo(() => new Set(seaLanes.flatMap((e) => [e.a, e.b])), [seaLanes]);
-  // Routes are drawn only for the selected port — always-on lanes crossing the
+  // Routes are drawn only for the picked port — always-on lanes crossing the
   // whole map read as noise, not adjacency.
-  const activeLanes =
-    selected === null ? [] : seaLanes.filter((e) => e.a === selected || e.b === selected);
+  const activeLanes = focus === null ? [] : seaLanes.filter((e) => e.a === focus || e.b === focus);
   // In move mode with nothing picked, light up the territories you can move from.
-  const pickingSource = mode === 'move' && selected === null;
+  const pickingSource = mode === 'move' && focus === null;
 
   return (
     <div className={frame.scroll} ref={box}>
@@ -192,14 +206,13 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
           const owner = state.owner[t.id];
           const collapsed = state.collapsed[t.id];
           const fill = collapsed ? COLLAPSED : owner === null ? NEUTRAL : playerColor(owner);
-          const isSelected = selected === t.id;
+          const isSelected = focus === t.id;
           const isTarget = targets.has(t.id) && !collapsed;
           const isSource =
             pickingSource && owner === mySlot && !collapsed && state.armies[t.id] > 0;
           // With a source picked, everything unreachable steps back so the
           // legal destinations are the only bright things on the map.
-          const dimmed =
-            mode === 'move' && selected !== null && !isSelected && !isTarget && !collapsed;
+          const dimmed = focused && !isSelected && !isTarget && !collapsed;
           return (
             // A place can be more than one piece (Michigan); every piece is the same place.
             <g key={t.id}>
@@ -329,8 +342,7 @@ export function MapView({ map, state, rules, mySlot, selected, mode, onTerritory
         {map.territories.map((t) => {
           if (state.collapsed[t.id]) return null;
           const armies = state.armies[t.id];
-          const dimmed =
-            mode === 'move' && selected !== null && t.id !== selected && !targets.has(t.id);
+          const dimmed = focused && t.id !== focus && !targets.has(t.id);
           return (
             <g key={`l${t.id}`} pointerEvents="none" opacity={dimmed ? 0.35 : 1}>
               {!frame.tiny.has(t.id) && (

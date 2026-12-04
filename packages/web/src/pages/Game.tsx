@@ -8,6 +8,8 @@ import { GameHud } from '../game/GameHud.js';
 import { House } from '../game/House.js';
 import { HowCombatWorks } from '../game/HowCombatWorks.js';
 import { HowToWin } from '../game/HowToWin.js';
+import { LookNote } from '../game/LookNote.js';
+import { mapClick } from '../game/mapClick.js';
 import { MapView } from '../game/MapView.js';
 import { withMove } from '../game/draft.js';
 import { ForecastBox } from '../game/ForecastBox.js';
@@ -71,6 +73,8 @@ function WarGame({
 }) {
   const [draft, setDraft] = useState<OrderSet | null>(null);
   const [selected, setSelected] = useState<TerritoryId | null>(null);
+  // A place being looked at, to see what it borders. Never the source of an order.
+  const [looking, setLooking] = useState<TerritoryId | null>(null);
   const [mode, setMode] = useState<EntryMode>('deploy');
   // '' while the player has the field cleared mid-edit; treated as 1 on use.
   const [moveCount, setMoveCount] = useState<number | ''>(1);
@@ -113,6 +117,7 @@ function WarGame({
     if (view.contest === 'tiers' && base.tiers === undefined) base.tiers = emptyTiers();
     setDraft(base);
     setSelected(null);
+    setLooking(null);
     setWarnings([]);
     setReopened(false);
   }, [view]);
@@ -146,11 +151,29 @@ function WarGame({
   };
 
   const onTerritoryClick = (tid: TerritoryId) => {
-    if (draft === null || mySlot === null || view.myLocked || view.status !== 'active') return;
-    const mine = state.owner[tid] === mySlot;
-
-    if (mode === 'deploy') {
-      if (!mine) return;
+    const canOrder =
+      draft !== null && mySlot !== null && !view.myLocked && view.status === 'active';
+    const click = mapClick({
+      tid,
+      canOrder,
+      mine: mySlot !== null && state.owner[tid] === mySlot,
+      mode,
+      selected,
+      looking,
+      reach: selected === null ? [] : (view.map.adjacency[selected] ?? []),
+    });
+    if (click.kind === 'look') {
+      setLooking(click.at);
+      setSelected(null);
+      return;
+    }
+    setLooking(null);
+    if (click.kind === 'source') {
+      setSelected(click.at);
+      return;
+    }
+    if (draft === null || mySlot === null) return;
+    if (click.kind === 'deploy') {
       const deployed = draft.deploys.reduce((sum, d) => sum + d.count, 0);
       if (state.income[mySlot] - deployed <= 0) return;
       const existing = draft.deploys.findIndex((d) => d.to === tid);
@@ -161,23 +184,10 @@ function WarGame({
       changeDraft({ ...draft, deploys });
       return;
     }
-
-    if (selected === null) {
-      if (mine) setSelected(tid);
-      return;
-    }
-    if (tid === selected) {
-      setSelected(null);
-      return;
-    }
-    if (view.map.adjacency[selected]?.includes(tid)) {
-      const max = Math.max(1, state.armies[selected]);
-      const count = Math.min(Math.max(1, moveCount === '' ? 1 : moveCount), max);
-      changeDraft(withMove(draft, selected, tid, count));
-      setSelected(null);
-      return;
-    }
-    if (mine) setSelected(tid);
+    const max = Math.max(1, state.armies[click.from]);
+    const count = Math.min(Math.max(1, moveCount === '' ? 1 : moveCount), max);
+    changeDraft(withMove(draft, click.from, click.to, count));
+    setSelected(null);
   };
 
   const finished = view.status === 'finished';
@@ -215,18 +225,20 @@ function WarGame({
           rules={view.rules}
           mySlot={mySlot}
           selected={selected}
+          looking={looking}
           mode={mode}
           onTerritoryClick={onTerritoryClick}
         />
+        <LookNote map={view.map} state={state} names={view.seats.map((s) => s.name)} at={looking} />
         <p className="muted hint map-key">
           Number = armies stationed there · ★ = capital · a gold skyline = a city, worth an extra
           army a turn · a blue line or a row of peaks on a border = a river or mountains, where an
           attack across loses a quarter of its strength · gold outline = yours · grey = neutral
-          garrisons that defend and grow over time · ⚓ = sea-lane port (select it to see the route
-          it connects) · heavy seams divide regions · beaded ridges are impassable — bordering lands
-          you cannot march across · hatched land is taken by{' '}
-          {view.map.catastrophe?.name.replace(/^The /, 'the ') ?? 'the storm'} when this turn
-          resolves · water is land it has already taken.
+          garrisons that defend and grow over time · ⚓ = sea-lane port · click any place, yours or
+          not, to see what it borders and where its sea lanes go · heavy seams divide regions ·
+          beaded ridges are impassable — bordering lands you cannot march across · hatched land is
+          taken by {view.map.catastrophe?.name.replace(/^The /, 'the ') ?? 'the storm'} when this
+          turn resolves · water is land it has already taken.
         </p>
         <HowToWin view={view} state={state} map={view.map} />
         <HowCombatWorks
