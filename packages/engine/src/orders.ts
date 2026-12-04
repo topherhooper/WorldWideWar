@@ -79,6 +79,10 @@ export function normalizeOrders(
     state.owner[id] === slot &&
     !state.collapsed[id];
 
+  // These reasons are read by the player who sent the order, so a place goes by its name.
+  // An id that is not on the map at all has no name to give.
+  const place = (id: TerritoryId): string => map.territories[id]?.name ?? `territory ${id}`;
+
   const adjacent = (from: TerritoryId, to: TerritoryId): boolean =>
     map.adjacency[from]?.includes(to) ?? false;
 
@@ -90,15 +94,15 @@ export function normalizeOrders(
 
   for (const deploy of [...raw.deploys].sort((a, b) => a.to - b.to)) {
     if (!owns(deploy.to)) {
-      reject(`cannot deploy to territory ${deploy.to}: not held`);
+      reject(`cannot deploy to ${place(deploy.to)}: not held`);
       continue;
     }
     if (!state.supplied[deploy.to]) {
-      reject(`cannot deploy to territory ${deploy.to}: out of supply`);
+      reject(`cannot deploy to ${place(deploy.to)}: out of supply`);
       continue;
     }
     if (!Number.isInteger(deploy.count) || deploy.count <= 0) {
-      reject(`invalid deploy count for territory ${deploy.to}`);
+      reject(`invalid deploy count for ${place(deploy.to)}`);
       continue;
     }
     const amount = Math.min(deploy.count, budget);
@@ -121,11 +125,13 @@ export function normalizeOrders(
 
   for (const order of [...raw.units].sort(byUnitOrder)) {
     if (!owns(order.from)) {
-      reject(`no order possible from territory ${order.from}: not held`);
+      reject(`no order possible from ${place(order.from)}: not held`);
       continue;
     }
     if (claimed.has(order.from)) {
-      reject(`duplicate order for territory ${order.from}`);
+      reject(
+        `${place(order.from)} was given more than one order: a place carries out one a turn, so the extra one was dropped`,
+      );
       continue;
     }
 
@@ -136,15 +142,15 @@ export function normalizeOrders(
 
     if (order.kind === 'MOVE') {
       if (!adjacent(order.from, order.to)) {
-        reject(`cannot move ${order.from} to ${order.to}: not adjacent`);
+        reject(`cannot move from ${place(order.from)} to ${place(order.to)}: not adjacent`);
         continue;
       }
       if (state.collapsed[order.to]) {
-        reject(`cannot move into territory ${order.to}: lost to the storm`);
+        reject(`cannot move into ${place(order.to)}: it is already lost`);
         continue;
       }
       if (!Number.isInteger(order.count) || order.count <= 0) {
-        reject(`invalid army count moving from ${order.from}`);
+        reject(`invalid army count moving from ${place(order.from)}`);
         continue;
       }
       claimed.add(order.from);
@@ -160,11 +166,11 @@ export function normalizeOrders(
 
     // SUPPORT
     if (!adjacent(order.from, order.target)) {
-      reject(`cannot support ${order.target} from ${order.from}: not adjacent`);
+      reject(`cannot support ${place(order.target)} from ${place(order.from)}: not adjacent`);
       continue;
     }
     if (state.collapsed[order.target]) {
-      reject(`cannot support territory ${order.target}: lost to the storm`);
+      reject(`cannot support ${place(order.target)}: it is already lost`);
       continue;
     }
     if (
@@ -172,7 +178,7 @@ export function normalizeOrders(
       order.forPlayer < 0 ||
       order.forPlayer >= state.playerCount
     ) {
-      reject(`invalid player named in support from ${order.from}`);
+      reject(`invalid player named in support from ${place(order.from)}`);
       continue;
     }
     claimed.add(order.from);
