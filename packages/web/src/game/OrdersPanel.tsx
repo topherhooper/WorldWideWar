@@ -17,6 +17,7 @@ import {
 } from '@www/engine';
 
 import { formatRemaining, playerColor } from '../format.js';
+import { hasOrder } from './draft.js';
 import { useNow } from '@www/site/time';
 
 export type EntryMode = 'move' | 'deploy';
@@ -164,7 +165,7 @@ export function OrdersPanel(props: Props) {
           ? `Click your territories to place your ${state.income[mySlot]} reinforcements.`
           : selected === null
             ? 'Click one of your territories (gold outline) to move from. Moving into a neutral or enemy land attacks it.'
-            : `Moving from ${name(map, selected)} (${state.armies[selected]} armies) — click a dashed neighbour. Beaded ridges cannot be crossed. Click it again to cancel.`}
+            : `Moving from ${name(map, selected)} (${state.armies[selected]} armies) — click a dashed neighbour. Beaded ridges cannot be crossed. Click it again to cancel.${hasOrder(draft, selected) ? ' A place carries out one order a turn, so a new one here replaces the one it has.' : ''}`}
       </p>
       {mode === 'deploy' && (
         <p className="muted hint">
@@ -195,9 +196,9 @@ export function OrdersPanel(props: Props) {
             <li key={`u${i}`}>
               <button className="chip" disabled={locked} onClick={() => removeUnit(i)}>
                 {u.kind === 'MOVE'
-                  ? `${u.count} ⟶ ${name(map, u.to)}`
+                  ? `${u.count} ${name(map, u.from)} ⟶ ${name(map, u.to)}`
                   : u.kind === 'SUPPORT'
-                    ? `support ${name(map, u.target)}`
+                    ? `${name(map, u.from)} supports ${name(map, u.target)}`
                     : `hold ${name(map, u.from)}`}{' '}
                 ✕
               </button>

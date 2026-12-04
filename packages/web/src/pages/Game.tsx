@@ -9,6 +9,7 @@ import { House } from '../game/House.js';
 import { HowCombatWorks } from '../game/HowCombatWorks.js';
 import { HowToWin } from '../game/HowToWin.js';
 import { MapView } from '../game/MapView.js';
+import { withMove } from '../game/draft.js';
 import { ForecastBox } from '../game/ForecastBox.js';
 import { DeleteGame } from '../game/DeleteGame.js';
 import { ResolveNow } from '../game/ResolveNow.js';
@@ -172,10 +173,7 @@ function WarGame({
     if (view.map.adjacency[selected]?.includes(tid)) {
       const max = Math.max(1, state.armies[selected]);
       const count = Math.min(Math.max(1, moveCount === '' ? 1 : moveCount), max);
-      changeDraft({
-        ...draft,
-        units: [...draft.units, { kind: 'MOVE', from: selected, to: tid, count }],
-      });
+      changeDraft(withMove(draft, selected, tid, count));
       setSelected(null);
       return;
     }

@@ -491,6 +491,19 @@ describe('illegal orders', () => {
     expect(next.armies[0]).toBe(5);
   });
 
+  it('say which place, by name, when a place is given two orders', () => {
+    // A player read "duplicate order for territory 34" and could not tell which place it meant.
+    const state = scenario(map, { owner: [null, 0, null], armies: [2, 5, 2] });
+    const { report } = resolveTurn(
+      state,
+      [orders(0, [move(1, 0, 2), move(1, 2, 2)]), null],
+      ctx(map),
+    );
+    const reasons = report.world.flatMap((e) => (e.kind === 'order_rejected' ? [e.reason] : []));
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toContain('T1 was given more than one order');
+  });
+
   it('clamp a move to the garrison actually present', () => {
     const state = scenario(map, { owner: [0, null, 1], armies: [3, 2, 5] });
     const { next } = resolveTurn(state, [orders(0, [move(0, 1, 99)]), null], ctx(map));
