@@ -58,11 +58,18 @@ export function realSessions(): Sessions {
     async verify(cookie) {
       try {
         const decoded = await getAuth().verifySessionCookie(cookie, true);
-        return {
-          uid: decoded.uid,
-          name: (decoded.name as string | undefined) ?? decoded.email ?? 'Player',
-          email: decoded.email ?? null,
-        };
+        let name = (decoded.name as string | undefined) ?? decoded.email ?? 'Player';
+        let email = decoded.email ?? null;
+        try {
+          // The cookie freezes `name` at sign-in; read the live profile so a rename shows up
+          // on sibling sites before the 14-day cookie expires.
+          const user = await getAuth().getUser(decoded.uid);
+          email = user.email ?? email;
+          name = user.displayName || user.email || name;
+        } catch {
+          // Keep the cookie's claims if the profile lookup fails transiently.
+        }
+        return { uid: decoded.uid, name, email };
       } catch {
         throw new HttpError(401, 'no session');
       }
