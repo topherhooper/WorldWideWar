@@ -1,3 +1,4 @@
+import { getAuth } from 'firebase-admin/auth';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 
@@ -113,6 +114,20 @@ describe.skipIf(!process.env.FIREBASE_AUTH_EMULATOR_HOST)(
       const user = await sessions.verify(cookie);
       expect(user).toMatchObject({ name: 'Dana', email: 'dana@test.dev' });
       expect(await sessions.mintToken(user.uid)).toBeTruthy();
+    });
+
+    it('returns the live display name after a rename using the original cookie', async () => {
+      const idToken = await emulatorToken('erin@test.dev', 'Erin');
+      const cookie = await sessions.create(idToken, 60 * 60 * 1000);
+      const before = await sessions.verify(cookie);
+      expect(before).toMatchObject({ name: 'Erin', email: 'erin@test.dev' });
+      await getAuth().updateUser(before.uid, { displayName: 'Erin Renamed' });
+      const after = await sessions.verify(cookie);
+      expect(after).toMatchObject({
+        uid: before.uid,
+        name: 'Erin Renamed',
+        email: 'erin@test.dev',
+      });
     });
 
     it('rejects a garbage cookie and a garbage ID token', async () => {

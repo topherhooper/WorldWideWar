@@ -317,8 +317,8 @@ How to make such a change:
    three repos are sibling folders on Topher's PC.
 2. Look at all four at desktop width and at 375px.
 3. Say in each PR or commit which other repos carry the same change.
-4. Land all three. Merging deploys Play and Quorum only. Home needs
-   `npx firebase-tools deploy --only hosting:topherhooper-home`; Garden needs
+4. Land all three. Merging deploys Play and Quorum via Cloud Build, and Home via GitHub
+   Actions (`.github/workflows/deploy.yml` in `topherhooper_website`); Garden needs
    `node scripts/cloud.mjs deploy`.
 
 Differences that are meant: Home has no site name in its bar (its title is right below), and
