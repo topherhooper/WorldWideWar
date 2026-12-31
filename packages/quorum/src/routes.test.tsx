@@ -165,7 +165,7 @@ describe('routes', () => {
 
   it('names Quorum in the top bar, links to the other sites, and hides the user bar signed out', async () => {
     renderAt('/new', SIGNED_IN);
-    expect((await screen.findAllByRole('link', { name: 'Quorum' })).length).toBe(2);
+    expect((await screen.findAllByRole('link', { name: 'Quorum' })).length).toBe(1);
     expect(screen.getByRole('link', { name: 'Play' }).getAttribute('href')).toBe(
       'https://play.topherhooper.com',
     );

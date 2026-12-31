@@ -81,4 +81,24 @@ describe('the top bar', () => {
     );
     expect(screen.getByRole('link', { name: 'Bob Stone' }).getAttribute('href')).toBe('/account');
   });
+
+  it('lists Recipes in the menu only for someone the front page has left word for', () => {
+    user = { uid: 'u1', displayName: 'Bob Stone', email: 'bob@test.dev' };
+    const bar = (
+      <MemoryRouter>
+        <SiteNav current="quorum" name="Quorum" />
+      </MemoryRouter>
+    );
+    render(bar);
+    expect(screen.getByRole('link', { name: 'Garden' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Recipes' })).toBeNull();
+    cleanup();
+
+    document.cookie = 'th_recipes=1';
+    render(bar);
+    expect(screen.getByRole('link', { name: 'Recipes' }).getAttribute('href')).toBe(
+      'https://topherhooper.com/recipes',
+    );
+    document.cookie = 'th_recipes=; max-age=0';
+  });
 });

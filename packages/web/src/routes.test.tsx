@@ -64,8 +64,9 @@ describe('routes', () => {
 
   it('names the site in the top bar, links to the other sites, and hides the user bar signed out', async () => {
     renderAt('/', SIGNED_IN);
-    // the site's name in the title spot, and again among the links between sites
-    expect((await screen.findAllByRole('link', { name: 'Play' })).length).toBe(2);
+    // the site's name is on the menu, and the menu lists every site, this one among them
+    expect((await screen.findAllByRole('link', { name: 'Play' })).length).toBe(1);
+    expect(screen.queryByRole('link', { name: 'Recipes' })).toBeNull(); // one household's, not listed for all
     expect(screen.getByRole('link', { name: 'Quorum' }).getAttribute('href')).toBe(
       'https://quorum.topherhooper.com',
     );
