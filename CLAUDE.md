@@ -302,9 +302,13 @@ A change to anything on this list is not finished until all four sites have it a
 on each. Topher has had to ask for the other sites to be caught up after a change to one; do
 it in the same sitting, without being asked.
 
-- **The site links**: which sites, their names, order and addresses (`sites.ts`).
-- **The top bar**: sizes, spacing, the link pills, the signed-in pill, and the phone layout at
-  560px (who is signed in beside the name, the links on the row under).
+- **The site links**: which sites, their names, the few words beside each, order and addresses
+  (`sites.ts`). Recipes is listed only for someone carrying the cookie `th_recipes=1`, which
+  Home's `site/menu.js` leaves for the people who can open the shelf.
+- **The top bar**: one menu on the left (the iris and the name of the site you are on; it
+  opens the list of every site) and the signed-in pill on the right, in one row on a phone
+  too. Chosen 2026-12-30 because five links across had become crowded; a new site is a new
+  line in the menu, not more bar.
 - **The signed-in name**: a link to the account page. Play and Quorum serve it at `/account`;
   Home and Garden link to `https://play.topherhooper.com/account`.
 - **Sign out**: signs out of every site.
@@ -321,8 +325,8 @@ How to make such a change:
    Actions (`.github/workflows/deploy.yml` in `topherhooper_website`); Garden needs
    `node scripts/cloud.mjs deploy`.
 
-Differences that are meant: Home has no site name in its bar (its title is right below), and
-its signed-in pill is `.account` where the others use `.topbar-user`. Home and Garden have no
+Differences that are meant: Home's signed-in pill is `.account` where the others use
+`.topbar-user`. Home and Garden have no
 account page of their own.
 
 ## Before you push
